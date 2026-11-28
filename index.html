@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DC Circuit Simulator</title>
+  <meta name="description" content="Interactive DC circuit simulator. Place a voltage source, resistors, and wires on a grid, then solve with nodal analysis."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ══ HEADER ════════════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">⚡</div>
+    <span>DC Circuit Simulator</span>
+  </div>
+
+  <button class="btn-solve" id="btn-solve" onclick="app.solve()">▶ Run Analysis</button>
+
+  <div class="header-right">
+    <span class="phase-tag">Phase 1 · Series Solver</span>
+  </div>
+</header>
+
+<!-- ══ WORKSPACE ═════════════════════════════════════════════ -->
+<div class="workspace">
+
+  <!-- ── LEFT: Toolbar ─────────────────────────────────────── -->
+  <aside class="toolbar">
+
+    <div class="tool-group-label">Tools</div>
+    <div class="tool-grid">
+      <button class="tool-btn active" data-tool="select" title="Select (S)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M4 2 L16 10 L10 11 L7 17 Z" fill="currentColor"/>
+        </svg>
+        <span>Select</span>
+      </button>
+      <button class="tool-btn wire-tool" data-tool="wire" title="Wire (W)">
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <line x1="2" y1="10" x2="18" y2="10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="2"  cy="10" r="2" fill="currentColor"/>
+          <circle cx="18" cy="10" r="2" fill="currentColor"/>
+        </svg>
+        <span>Wire</span>
+      </button>
+    </div>
+
+    <div class="tool-group-label">Components</div>
+    <div class="tool-grid">
+      <button class="tool-btn resistor-tool" data-tool="resistor" title="Resistor (R)">
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <line x1="1"  y1="10" x2="4"  y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <rect x="4" y="6.5" width="12" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+          <line x1="16" y1="10" x2="19" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Resistor</span>
+      </button>
+      <button class="tool-btn vsource-tool" data-tool="vsource" title="Voltage Source (V)">
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+          <text x="7"  y="14" font-size="9" fill="currentColor" font-weight="bold">+</text>
+          <text x="12" y="14" font-size="9" fill="currentColor" font-weight="bold">−</text>
+        </svg>
+        <span>V Source</span>
+      </button>
+      <button class="tool-btn ground-tool" data-tool="ground" title="Ground (G)" style="grid-column:1/-1">
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <line x1="10" y1="3"  x2="10" y2="9"  stroke="currentColor" stroke-width="2"/>
+          <line x1="3"  y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="6"  y1="13" x2="14" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="9"  y1="16" x2="11" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Ground</span>
+      </button>
+    </div>
+
+    <div class="tool-group-label">Actions</div>
+    <div class="action-list">
+      <button class="action-btn" onclick="app.loadDefault()" id="btn-load">↺ Load Example</button>
+      <button class="action-btn" onclick="app.deleteSelected()">🗑 Delete Selected</button>
+      <button class="action-btn danger" onclick="app.clearAll()">✕ Clear All</button>
+    </div>
+
+    <!-- Properties panel: shown when a component is selected -->
+    <div id="prop-panel" class="prop-panel" style="display:none">
+      <div class="tool-group-label">Properties</div>
+      <div class="prop-row">
+        <label id="prop-label" for="prop-value">Value</label>
+        <div class="prop-input-wrap">
+          <input type="number" id="prop-value" class="prop-input" step="any" min="0.001"
+                 oninput="app.updateSelectedValue(this.value)" aria-label="Component value"/>
+          <span id="prop-unit" class="prop-unit">Ω</span>
+        </div>
+        <div class="prop-name-row">
+          <span class="prop-label-sm">Label:</span>
+          <span id="prop-name" class="prop-name">R1</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic hint -->
+    <div class="hint-box">
+      <span id="hint-text">Click a tool, then click nodes on the grid to place components.</span>
+    </div>
+
+  </aside>
+
+  <!-- ── CENTER: Canvas ─────────────────────────────────────── -->
+  <section class="canvas-wrap">
+    <canvas id="circuit-canvas" aria-label="Circuit design canvas"></canvas>
+  </section>
+
+  <!-- ── RIGHT: Results ─────────────────────────────────────── -->
+  <aside class="results-panel">
+    <div class="panel-title">Simulation Results</div>
+    <div id="results-content">
+      <div class="r-empty">
+        <div class="r-empty-icon">🔌</div>
+        <p>Click <strong>▶ Run Analysis</strong><br>to solve the circuit</p>
+      </div>
+    </div>
+  </aside>
+
+</div><!-- end .workspace -->
+
+<script src="circuit.js"></script>
+<script src="solver.js"></script>
+<script src="renderer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
