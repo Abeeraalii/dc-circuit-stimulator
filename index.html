@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Circuit Simulator — Nodal Analysis</title>
+  <meta name="description" content="A browser-based DC circuit simulator using nodal analysis. Solves series, parallel, and mixed circuits instantly." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ══ Header ══════════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    Circuit Simulator
+  </div>
+  <span class="phase-badge">Phase 1 — Series Solver</span>
+</header>
+
+<!-- ══ Main Layout ══════════════════════════════════════════ -->
+<main>
+
+  <!-- Left: Input Panel -->
+  <section class="card" aria-label="Circuit Input">
+    <div class="card-title">Circuit Configuration</div>
+
+    <!-- Mode Tabs -->
+    <div class="tabs" role="tablist" aria-label="Circuit type">
+      <button class="tab-btn active" id="tab-series"   role="tab" onclick="switchTab('series')">Series</button>
+      <button class="tab-btn"        id="tab-parallel" role="tab" onclick="switchTab('parallel')">Parallel</button>
+      <button class="tab-btn"        id="tab-mixed"    role="tab" onclick="switchTab('mixed')">Mixed (MNA)</button>
+    </div>
+
+    <!-- ── SERIES PANEL ── -->
+    <div id="panel-series">
+      <div class="form-group">
+        <label for="series-voltage">Voltage Source (V)</label>
+        <input type="number" id="series-voltage" value="6" step="0.1" min="0.001" aria-label="Voltage source value" />
+      </div>
+
+      <div class="card-title" style="margin-top:1rem;">Resistors</div>
+      <div id="resistor-list">
+        <div class="resistor-row">
+          <span class="resistor-label">R1</span>
+          <input type="number" class="resistor-input" value="1000" step="1" min="0.001" aria-label="R1 value in ohms" />
+          <span class="resistor-label" style="color:var(--muted);font-size:0.7rem">Ω</span>
+        </div>
+      </div>
+      <button class="btn-add" id="btn-add-resistor" onclick="addResistor()">+ Add Resistor</button>
+    </div>
+
+    <!-- ── PARALLEL PANEL ── -->
+    <div id="panel-parallel" style="display:none">
+      <div class="form-group">
+        <label for="par-voltage">Voltage Source (V)</label>
+        <input type="number" id="par-voltage" value="12" step="0.1" min="0.001" aria-label="Parallel circuit voltage" />
+      </div>
+      <div class="card-title" style="margin-top:1rem;">Branch Resistors</div>
+      <div id="par-resistor-list">
+        <div class="resistor-row">
+          <span class="resistor-label">R1</span>
+          <input type="number" class="par-resistor-input" value="470" step="1" min="0.001" aria-label="R1 parallel" />
+          <span class="resistor-label" style="color:var(--muted);font-size:0.7rem">Ω</span>
+        </div>
+        <div class="resistor-row">
+          <span class="resistor-label">R2</span>
+          <input type="number" class="par-resistor-input" value="1000" step="1" min="0.001" aria-label="R2 parallel" />
+          <span class="resistor-label" style="color:var(--muted);font-size:0.7rem">Ω</span>
+        </div>
+      </div>
+      <button class="btn-add" onclick="addParResistor()">+ Add Branch</button>
+    </div>
+
+    <!-- ── MNA PANEL ── -->
+    <div id="panel-mixed" style="display:none">
+      <div class="form-group">
+        <label for="mna-nodes">Number of Nodes (excl. ground)</label>
+        <input type="number" id="mna-nodes" value="2" min="1" max="8" aria-label="Node count" />
+      </div>
+      <div class="card-title" style="margin-top:1rem;">Elements</div>
+      <div style="display:grid;grid-template-columns:60px 1fr 1fr 1fr 32px;gap:6px;margin-bottom:6px;">
+        <span style="font-size:0.7rem;color:var(--muted);padding:0 4px">Type</span>
+        <span style="font-size:0.7rem;color:var(--muted);padding:0 4px">From</span>
+        <span style="font-size:0.7rem;color:var(--muted);padding:0 4px">To</span>
+        <span style="font-size:0.7rem;color:var(--muted);padding:0 4px">Value</span>
+        <span></span>
+      </div>
+      <div id="element-rows" class="element-rows">
+        <!-- populated by JS -->
+      </div>
+      <button class="btn-add" onclick="addElement()">+ Add Element</button>
+    </div>
+
+    <!-- Solve Button -->
+    <button class="btn btn-primary" id="btn-solve" onclick="solve()" aria-label="Solve circuit">
+      ⚡ Solve Circuit
+    </button>
+    <button class="btn btn-secondary" onclick="reset()" aria-label="Reset inputs">Reset</button>
+  </section>
+
+  <!-- Right: Results Panel -->
+  <section class="card" aria-label="Simulation Results">
+    <div class="card-title">Simulation Results</div>
+    <div id="results-area">
+      <div class="result-empty">
+        <div class="icon">🔌</div>
+        <p>Configure your circuit on the left<br>and click <strong>Solve Circuit</strong></p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Scripts -->
+<script src="solver.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
