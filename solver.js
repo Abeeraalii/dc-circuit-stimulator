@@ -1,207 +1,123 @@
 /**
- * solver.js — Nodal Analysis Engine
- * Solves DC circuits using KCL (Kirchhoff's Current Law)
- * Supports: resistors, voltage sources, current sources
+ * solver.js — MNA (Modified Nodal Analysis) Engine
+ * Solves DC circuits: resistors, voltage sources, current sources.
+ *
+ * Code structure:
+ *   CircuitSolver.solveMNA(nodeCount, elements)
+ *     1. Build G matrix (conductances from resistors)
+ *     2. Stamp voltage sources into extended [G B; C D] matrix
+ *     3. Gaussian elimination → node voltages + branch currents
+ *     4. Back-calculate element voltages, currents, power
  */
 
 class CircuitSolver {
-  constructor() {
-    this.nodes = [];
-    this.elements = [];
-    this.results = {};
-  }
 
   /**
-   * Solve a simple series circuit
-   * Components connected end-to-end with one loop
-   * @param {number} voltage - Source voltage in Volts
-   * @param {number[]} resistors - Array of resistance values in Ohms
-   * @returns {object} - Solved values: current, voltages, power
-   */
-  solveSeries(voltage, resistors) {
-    if (!resistors || resistors.length === 0) {
-      throw new Error("No resistors provided.");
-    }
-    for (let r of resistors) {
-      if (r <= 0) throw new Error("Resistance must be positive (> 0 Ω).");
-    }
-    if (voltage === 0) throw new Error("Voltage source cannot be 0 V.");
-
-    const totalResistance = resistors.reduce((sum, r) => sum + r, 0);
-    const current = voltage / totalResistance; // Ohm's Law: I = V / R
-
-    const voltageDrops = resistors.map(r => ({
-      resistance: r,
-      voltageDrop: current * r,       // V = I * R
-      power: current * current * r    // P = I² * R
-    }));
-
-    const totalPower = current * voltage; // P = V * I
-
-    return {
-      type: "series",
-      sourceVoltage: voltage,
-      totalResistance,
-      current,          // Amperes
-      currentMA: current * 1000, // milliAmperes
-      voltageDrops,
-      totalPower,
-      success: true
-    };
-  }
-
-  /**
-   * Solve a simple parallel circuit
-   * All components share the same two nodes
-   * @param {number} voltage - Source voltage in Volts
-   * @param {number[]} resistors - Array of resistance values in Ohms
-   * @returns {object} - Solved values
-   */
-  solveParallel(voltage, resistors) {
-    if (!resistors || resistors.length === 0) {
-      throw new Error("No resistors provided.");
-    }
-    for (let r of resistors) {
-      if (r <= 0) throw new Error("Resistance must be positive (> 0 Ω).");
-    }
-
-    // 1/Req = 1/R1 + 1/R2 + ...
-    const totalConductance = resistors.reduce((sum, r) => sum + 1 / r, 0);
-    const totalResistance = 1 / totalConductance;
-    const totalCurrent = voltage / totalResistance;
-
-    const branches = resistors.map(r => ({
-      resistance: r,
-      current: voltage / r,
-      currentMA: (voltage / r) * 1000,
-      power: (voltage * voltage) / r
-    }));
-
-    return {
-      type: "parallel",
-      sourceVoltage: voltage,
-      totalResistance,
-      totalCurrent,
-      totalCurrentMA: totalCurrent * 1000,
-      branches,
-      totalPower: voltage * totalCurrent,
-      success: true
-    };
-  }
-
-  /**
-   * Solve a mixed (series-parallel) circuit using nodal analysis
-   * Circuit description format:
-   *   nodes: number of nodes (excluding ground = node 0)
-   *   elements: array of { type, from, to, value }
-   *     type: 'R' | 'V' | 'I'
-   *     from, to: node numbers (0 = ground)
-   *     value: resistance (Ω), voltage (V), or current (A)
+   * Solve a circuit using Modified Nodal Analysis.
+   *
+   * @param {number} nodeCount  - Number of non-ground nodes (ground = node 0)
+   * @param {Array}  elements   - [{type:'R'|'V'|'I', from, to, value, label}, ...]
+   *   from / to are solver node indices: 0 = ground, 1..n = circuit nodes
+   * @returns {object} - { nodeVoltages, elements (with current/power), success }
    */
   solveMNA(nodeCount, elements) {
-    const n = nodeCount; // number of non-ground nodes
+    const n = nodeCount;
     const vSources = elements.filter(e => e.type === 'V');
-    const m = vSources.length;
-    const size = n + m;
+    const m = vSources.length;      // number of voltage source unknowns
+    const size = n + m;             // total unknowns: node voltages + source currents
 
-    // Build MNA matrices: G*x = I (conductance matrix)
-    // Extended for voltage sources: [G B; C D] * [v; i] = [I; V]
+    if (size === 0) throw new Error('Circuit has no unknowns to solve.');
+
+    // --- Build MNA matrix A and RHS vector b ---
     const A = Array.from({ length: size }, () => new Array(size).fill(0));
     const b = new Array(size).fill(0);
 
-    // Stamp resistors into G matrix
+    // Stamp resistors into the G sub-matrix
     elements.filter(e => e.type === 'R').forEach(e => {
+      if (e.value <= 0) throw new Error(`${e.label || 'Resistor'}: resistance must be > 0 Ω.`);
       const g = 1 / e.value;
-      const p = e.from - 1; // convert to 0-indexed (-1 since node 0 is ground)
+      const p = e.from - 1;   // 0-indexed non-ground index (-1 = ground, skip)
       const q = e.to - 1;
       if (p >= 0) A[p][p] += g;
       if (q >= 0) A[q][q] += g;
-      if (p >= 0 && q >= 0) {
-        A[p][q] -= g;
-        A[q][p] -= g;
-      }
+      if (p >= 0 && q >= 0) { A[p][q] -= g; A[q][p] -= g; }
     });
 
-    // Stamp current sources into b vector
+    // Stamp current sources into b
     elements.filter(e => e.type === 'I').forEach(e => {
-      const p = e.from - 1;
-      const q = e.to - 1;
-      if (p >= 0) b[p] -= e.value; // current leaving node p
-      if (q >= 0) b[q] += e.value; // current entering node q
+      const p = e.from - 1, q = e.to - 1;
+      if (p >= 0) b[p] -= e.value;
+      if (q >= 0) b[q] += e.value;
     });
 
-    // Stamp voltage sources
+    // Stamp voltage sources into B, C sub-matrices
     vSources.forEach((e, k) => {
-      const p = e.from - 1;
-      const q = e.to - 1;
-      const row = n + k;
-      if (p >= 0) { A[row][p] = 1; A[p][row] = 1; }
+      const p   = e.from - 1;
+      const q   = e.to - 1;
+      const row = n + k;      // extra row/column for this source
+      if (p >= 0) { A[row][p] = 1;  A[p][row] = 1;  }
       if (q >= 0) { A[row][q] = -1; A[q][row] = -1; }
       b[row] = e.value;
     });
 
-    // Solve using Gaussian elimination
-    const x = this._gaussianElim(A, b);
-    if (!x) throw new Error("Circuit cannot be solved (singular matrix). Check for floating nodes or short circuits.");
+    // --- Gaussian elimination with partial pivoting ---
+    const x = this._gaussElim(A, b);
+    if (!x) throw new Error('Circuit cannot be solved — check for floating nodes or short circuits.');
 
+    // --- Extract node voltages ---
     const nodeVoltages = {};
-    for (let i = 0; i < n; i++) {
-      nodeVoltages[`V${i + 1}`] = x[i];
-    }
+    for (let i = 0; i < n; i++) nodeVoltages[`V${i + 1}`] = x[i];
 
-    const sourceCurrents = {};
-    vSources.forEach((e, k) => {
-      sourceCurrents[`I_V${k + 1}`] = x[n + k];
-    });
-
-    // Calculate element currents and powers
+    // --- Compute per-element results ---
+    // Track voltage-source index for current look-up
+    let vIdx = 0;
     const elementResults = elements.map(e => {
       const vp = e.from === 0 ? 0 : x[e.from - 1];
-      const vq = e.to === 0 ? 0 : x[e.to - 1];
+      const vq = e.to   === 0 ? 0 : x[e.to   - 1];
       const vDrop = vp - vq;
 
       let current = 0;
-      if (e.type === 'R') current = vDrop / e.value;
-      else if (e.type === 'I') current = e.value;
+      if      (e.type === 'R') { current = vDrop / e.value; }
+      else if (e.type === 'I') { current = e.value; }
+      else if (e.type === 'V') {
+        // MNA x[n+k] = branch current (into + terminal of source, conventional sign)
+        // Flip sign: positive = current flowing out of + terminal into circuit
+        current = -x[n + vIdx];
+        vIdx++;
+      }
 
       return {
         ...e,
         voltageDrop: vDrop,
         current,
-        currentMA: current * 1000,
-        power: vDrop * current
+        currentMA:   current * 1000,
+        power:       Math.abs(vDrop * current)   // |P| consumed/supplied
       };
     });
 
-    return {
-      type: "mna",
-      nodeVoltages,
-      sourceCurrents,
-      elements: elementResults,
-      success: true
-    };
+    return { nodeVoltages, elements: elementResults, success: true };
   }
 
-  /** Gaussian elimination with partial pivoting */
-  _gaussianElim(A, b) {
+  /** Gaussian elimination with partial pivoting. Returns solution vector or null. */
+  _gaussElim(A, b) {
     const n = b.length;
+    // Augmented matrix [A | b]
     const M = A.map((row, i) => [...row, b[i]]);
 
     for (let col = 0; col < n; col++) {
-      // Find pivot
+      // Find pivot row
       let maxRow = col;
-      for (let row = col + 1; row < n; row++) {
-        if (Math.abs(M[row][col]) > Math.abs(M[maxRow][col])) maxRow = row;
+      for (let r = col + 1; r < n; r++) {
+        if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
       }
       [M[col], M[maxRow]] = [M[maxRow], M[col]];
 
       if (Math.abs(M[col][col]) < 1e-12) return null; // singular
 
-      for (let row = col + 1; row < n; row++) {
-        const factor = M[row][col] / M[col][col];
-        for (let j = col; j <= n; j++) {
-          M[row][j] -= factor * M[col][j];
-        }
+      // Eliminate below
+      for (let r = col + 1; r < n; r++) {
+        const f = M[r][col] / M[col][col];
+        for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
       }
     }
 
@@ -209,14 +125,11 @@ class CircuitSolver {
     const x = new Array(n).fill(0);
     for (let i = n - 1; i >= 0; i--) {
       x[i] = M[i][n];
-      for (let j = i + 1; j < n; j++) {
-        x[i] -= M[i][j] * x[j];
-      }
+      for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j];
       x[i] /= M[i][i];
     }
     return x;
   }
 }
 
-// Export for use in other scripts
 window.CircuitSolver = CircuitSolver;

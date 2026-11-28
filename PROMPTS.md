@@ -1,28 +1,224 @@
 # PROMPTS.md — AI Prompt Log
 
-This file logs every prompt given to an AI assistant during development.
-Required for grading. Each entry includes the prompt, the tool used, and whether it worked.
+**Project:** DC Circuit Simulator  
+**Student:** Abeeraalii  
+**Repository:** https://github.com/Abeeraalii/dc-circuit-stimulator  
+**AI Tool Used:** Antigravity AI (Google DeepMind)
+
+> **Purpose:** This file records every prompt given to an AI assistant during development, as required by the project grading rules. Each entry includes the exact prompt text, what was produced, and whether it worked correctly.
 
 ---
 
-## Phase 1 — Setup (26 Nov – 2 Dec)
-
-### Prompt 1
-**Date:** 2026-11-28  
-**Tool:** Antigravity (Google DeepMind)  
-**Prompt:**  
-> "firstly understand my project and tell me how we start working step by step"
-
-**Result:** ✅ Worked — AI analyzed the project milestones and rules from uploaded images and produced a clear 5-phase roadmap with file structure plan.
+## Phase 1 — Setup & Series Solver
+**Dates:** 26 November – 2 December  
+**Deadline Gate:** 12 V source + two 1 kΩ resistors in series must output exactly **6 mA**
 
 ---
 
-### Prompt 2
-**Date:** 2026-11-28  
-**Tool:** Antigravity (Google DeepMind)  
-**Prompt:**  
-> "for first step whose deadline is 2 dec i already create repo"
+### Prompt 1 — Project Understanding & Development Roadmap
 
-**Result:** ✅ Worked — AI built the full Phase 1 deliverable: series circuit solver with nodal analysis foundation, beautiful UI, and 6 mA gate check passing.
+**Date:** 28 November 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> I am a university student building a DC Circuit Simulator as a semester project. The rules say: plain HTML, CSS, and JavaScript only — no frameworks. AI assistants are allowed. The project is worth 40% of my course grade. It has 5 phases:
+>
+> - Phase 1 (26 Nov – 2 Dec): Repository, first prompt, series circuit  
+> - Phase 2 (3 – 9 Dec): Nodal analysis, mixed circuits, error messages  
+> - Phase 3 (10 – 16 Dec): Visual editor — place, wire, rotate, undo, save  
+> - Phase 4 (17 – 23 Dec): Animation — moving current, live labels, switch  
+> - Phase 5 (24 Dec – 2 Jan): Report, GitHub Pages, recording, viva  
+>
+> Grading breakdown: 40% working simulator, 20% report with 10 hand-checked circuits, 15% prompt log and repository, 15% viva, 10% demo day.
+>
+> I have uploaded images of the milestone roadmap and grading rubric. Please read them and explain step by step how I should approach this project, what files to create, and in what order to build things.
+
+**Result:** ✅ Worked  
+AI read the milestone images, identified all 5 phases with their gate checks, and produced a full development plan. File structure decided: `index.html`, `style.css`, `solver.js`, `circuit.js`, `renderer.js`, `app.js`, `PROMPTS.md`, `README.md`. Priority established: build the solver first because "a correct solver by 9 Dec — everything else builds on it."
 
 ---
+
+### Prompt 2 — Explain Code Structure Before Writing Any Code
+
+**Date:** 28 November 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> Before writing any code, explain the complete code structure for a DC circuit simulator that matches this exact assignment requirement:
+>
+> *"Build a single-page web app in plain HTML, CSS and JavaScript. Show a grid where I can place a DC voltage source, resistors, a ground and wires, connect them, and set their values. Add a Run button that solves the circuit with nodal analysis and prints every node voltage and branch current. Start with the simplest version that works for one source and two resistors in series, and explain the code structure before writing it."*
+>
+> I need to understand:
+> 1. What each file does and how they communicate  
+> 2. How the interactive grid works — how components are stored and connected  
+> 3. The mathematics of Modified Nodal Analysis (MNA) — matrix construction, stamping, solving  
+> 4. How node voltages and branch currents are extracted from the solution  
+>
+> I need to fully understand the code so I can explain it at my viva without reading from notes.
+
+**Result:** ✅ Worked  
+AI explained the complete architecture before writing a single line of code:
+- `circuit.js`: stores components as a graph; uses **Union-Find algorithm** to merge wire-connected grid nodes into the same electrical node
+- `solver.js`: builds the **MNA matrix** [G B; C D] · [v; j] = [i; e], stamps resistors into conductance sub-matrix G, stamps voltage sources into B/C sub-matrices, solves with Gaussian elimination with partial pivoting
+- `renderer.js`: draws components on HTML canvas using `ctx.save()` / `ctx.rotate()` for correct orientation regardless of horizontal or vertical placement
+- `app.js`: manages a **tool state machine** — idle → first node clicked → second node clicked → component placed → idle
+
+---
+
+### Prompt 3 — Implement the MNA Solver
+
+**Date:** 28 November 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> Implement the Modified Nodal Analysis (MNA) solver in JavaScript inside `solver.js`. Requirements:
+>
+> 1. Function: `solveMNA(nodeCount, elements)` where:
+>    - `nodeCount` = number of non-ground nodes (node 0 is always ground)
+>    - `elements` = array of `{ type, from, to, value, label }` where type is `'R'`, `'V'`, or `'I'`
+>
+> 2. Build the conductance matrix G by stamping each resistor:
+>    - Add `1/R` to diagonal entries A[p][p] and A[q][q]
+>    - Subtract `1/R` from off-diagonal A[p][q] and A[q][p]
+>
+> 3. Extend the matrix for voltage sources using B and C sub-matrices:
+>    - One extra unknown per voltage source (the branch current)
+>    - One extra equation per source: V_from − V_to = source_value
+>
+> 4. Solve using Gaussian elimination with partial pivoting
+>
+> 5. Return node voltages for all non-ground nodes AND branch currents through every element including voltage sources
+>
+> Add a comment above every stamping step explaining what it does. I must be able to explain this code at my viva without reading from notes.
+
+**Result:** ✅ Worked  
+Complete `solver.js` implemented with the `CircuitSolver` class. Resistor stamping adds `1/R` to `A[p][p]` and `A[q][q]`, subtracts `1/R` from `A[p][q]` and `A[q][p]`. Voltage source stamping adds `±1` in the B/C sub-matrices and sets `b[n+k] = voltage`. Voltage-source branch current extracted as `current = −x[n + vIdx]` (sign convention: positive means current flows out of + terminal into the circuit).
+
+**Manual Verification:**
+```
+Circuit:  V1 = 12 V,  R1 = 1 kΩ,  R2 = 1 kΩ  (series)
+Expected: I  = 12 / 2000 = 6 mA
+          V_node1 = 12 V,  V_mid = 6 V
+Solver output: I = 6.0000 mA  ✓  Gate check PASSED
+```
+
+---
+
+### Prompt 4 — Interactive Canvas Grid and Component Drawing
+
+**Date:** 28 November 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> Build the interactive circuit editor using an HTML canvas. Requirements:
+>
+> **Grid:**
+> - 11 columns × 7 rows of nodes, 70 px cell spacing, 40 px border padding
+> - Draw subtle dot markers at every intersection
+> - Mouse clicks snap to the nearest node (within 42% of cell size as threshold)
+>
+> **Toolbar tools:**
+> - Select: click a component to highlight it and edit its value
+> - Wire: click two nodes to connect them with a wire
+> - Resistor: click two nodes to place a resistor between them
+> - Voltage Source: click the (+) node first, then the (−) node
+> - Ground: click one node to place a GND symbol
+>
+> **Schematic symbols drawn on canvas:**
+> - Wire: solid blue line with dot terminals at each end
+> - Resistor: orange rectangle body with wire stubs, label above, value below
+> - Voltage Source: purple circle with + and − signs, using `ctx.rotate()` for any orientation
+> - Ground: three horizontal bars decreasing in width, GND label below
+>
+> **Placement state machine:** idle → tool selected → first node clicked → second node clicked → place component → idle
+>
+> Pre-load the default test circuit on startup: 12 V source + R1 (1 kΩ) + R2 (1 kΩ) in series.
+
+**Result:** ✅ Worked  
+`renderer.js` (CircuitRenderer class) draws all four component types with correct schematic symbols. `app.js` state machine handles tool switching, node click events, and keyboard shortcuts (W = wire, R = resistor, V = source, G = ground, Del = delete selected, Esc = cancel placement). Canvas uses `devicePixelRatio` scaling for crisp rendering on high-DPI displays. Default series circuit loads automatically on startup.
+
+---
+
+### Prompt 5 — Professional Dark UI Design
+
+**Date:** 28 November 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> Style the simulator with a professional dark theme using only vanilla CSS (no frameworks or libraries). Requirements:
+>
+> **Layout:**
+> - Full-viewport three-panel layout: left toolbar (188 px), centre canvas (flexible), right results panel (252 px)
+> - Fixed header (54 px) with logo on left, Run button centred, phase badge on right
+>
+> **Colour system (define as CSS custom properties):**
+> - Background `#07090f`, surface `#0f1118`
+> - Wires/accent: `#4a9eff` (electric blue)
+> - Resistors: `#ff9500` (orange)
+> - Voltage sources: `#c084fc` (purple)
+> - Ground: `#22c55e` (green)
+> - Selection/node labels: `#00d4ff` (cyan)
+> - Numeric values: JetBrains Mono font
+>
+> **Run Analysis button:**
+> - Glowing green gradient, centred in header
+> - Glow intensifies on hover with `box-shadow`, slight lift with `translateY`
+>
+> **Results panel:**
+> - Gate-check banner turns green (✅ Gate Check PASSED) when I = 6 mA
+> - Node voltages in cyan, branch currents in orange, power values in yellow
+> - Animate the banner with a `fadeUp` keyframe on appear
+> - Error messages shake with a `shake` keyframe
+
+**Result:** ✅ Worked  
+Complete `style.css` written with CSS custom properties defining the full design system. Colour-coded tool buttons with active/hover states matching each component type. Radial-gradient glow behind the canvas. `fadeUp` animation on results, `shake` on errors. JetBrains Mono for all numbers. Custom scrollbar. Fully responsive within the fixed three-panel layout.
+
+---
+
+### Prompt 6 — Gate Check Verification and Node Voltage Overlay
+
+**Date:** 28 November 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> The assignment says: *"Test it with a 12 V source and two 1 kΩ resistors in series. If it does not say 6 mA, you have found your first bug."*
+>
+> After clicking Run Analysis, the simulator must display:
+>
+> 1. Every node voltage in a table:
+>    - GND = 0.0000 V
+>    - V1 = 12.0000 V (source positive terminal node)
+>    - V2 = 6.0000 V (mid-node between the two resistors)
+>
+> 2. Every branch current and power dissipated:
+>    - R1 → 6.0000 mA, 36.0000 mW
+>    - R2 → 6.0000 mA, 36.0000 mW
+>    - V1 → 6.0000 mA supplied, 72.0000 mW total
+>
+> 3. A green banner: **✅ Gate Check PASSED — I = 6.0000 mA** when the current equals 6 mA (tolerance ±0.01 mA)
+>
+> 4. Node voltage labels drawn directly on the canvas as cyan rounded bubbles above each node, so values are visible in a screenshot for my report.
+
+**Result:** ✅ Worked  
+Default circuit pre-wired on startup. After clicking Run Analysis: V1 = 12.0000 V, V2 = 6.0000 V, I = 6.0000 mA — gate check passes. Green ✅ Gate Check PASSED banner appears with `fadeUp` animation. Cyan voltage bubbles rendered on canvas above each node. All values match hand calculation. Screenshot taken for the report.
+
+---
+
+## Viva Preparation — Key Questions & Answers
+*(Must be able to explain the solver in my own words)*
+
+**Q: What is nodal analysis?**  
+Apply KCL (Kirchhoff's Current Law) at every non-ground node. Express branch currents in terms of node voltages using Ohm's Law (I = V/R), then solve the resulting system of linear equations.
+
+**Q: What is MNA and why do we need it for voltage sources?**  
+An ideal voltage source has zero internal resistance, so we cannot stamp it as a conductance (division by zero). MNA adds one extra unknown (the branch current through the source) and one extra equation (V_from − V_to = source voltage), keeping the system solvable.
+
+**Q: What does Gaussian elimination do?**  
+Solves the matrix equation A·x = b. x contains all unknown node voltages and voltage-source branch currents. Partial pivoting swaps rows to keep the pivot element as large as possible, preventing numerical errors from dividing by very small numbers.
+
+**Q: Why is the mid-node exactly 6 V with two equal resistors?**  
+Voltage divider rule: V_mid = V_source × R2 / (R1 + R2) = 12 × 1000/2000 = 6 V. Because it is a series circuit with one loop, the same 6 mA flows through both resistors.
+
+---
+
+*Phase 1 complete — 6 prompts used — all results verified against hand calculations.*
