@@ -204,8 +204,44 @@ Default circuit pre-wired on startup. After clicking Run Analysis: V1 = 12.0000 
 
 ---
 
+## Phase 2 & Phase 3 — Visual Editor Enhancements & Multi-Ground MNA Polish
+**Dates:** 3 December – 16 December  
+**Milestones:** Mixed/parallel MNA support + Visual Editor controls (**Rotate, Delete, Undo/Redo, Bright/Dark Screen**)
+
+---
+
+### Prompt 7 — Add Rotate, Delete Tool, Undo/Redo, and Bright/Dark Screen Toggle
+
+**Date:** 15 December 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> Add the following visual editor and usability features to my DC Circuit Simulator in plain HTML, CSS, and JavaScript (no frameworks), and push the updated project to GitHub so my live GitHub Pages link stays up to date:
+>
+> 1. **Rotate (`↻ Rotate`):** Rotate any selected component 90° clockwise (`Space` / `Shift+R`, header button, and Properties panel button). Two-terminal parts (`R`, `V`, `W`) rotate cleanly around their grid midpoint (or `r1` for odd spans) while staying inside grid bounds; Ground (`G`) rotates in 90° steps with upright labels. Keep resistor labels upright even at 180°.
+> 2. **Delete (`🗑 Delete` & Delete Tool):** Support deleting the selected component from the header button, Properties panel, or `Del`/`Backspace`, plus a dedicated **Delete Tool** (`X`) in the left toolbar that highlights hovered components in red and deletes on click.
+> 3. **Undo / Redo (`↶ Undo` / `↷ Redo`):** Implement a 50-step snapshot history (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`) in `circuit.js` and `app.js` covering component placement, deletion, rotation, value edits, Clear All, and Load Example, preserving component IDs and labels.
+> 4. **Bright / Dark Screen (`☀️ Bright` / `🌙 Dark`):** Add a header theme toggle (`T`) with `localStorage` persistence that switches both CSS custom-property surfaces and HTML5 canvas palette colors (`CircuitRenderer.setTheme()`).
+> 5. **Circuit Netlist Polish:** Merge multiple `GND` symbols into solver node `0` and show a clear error message if a voltage source's terminals are shorted together.
+
+**Result:** ✅ Worked  
+Updated `circuit.js`, `renderer.js`, `index.html`, `style.css`, and `app.js`.  
+- `CircuitGraph` now stores `rotation`, supports `cloneState()` / `restoreState()` snapshots, `rotateComponent(id, cols, rows)` with boundary clamping, improved closest-segment `findNearPoint()`, multi-ground union merging, and explicit voltage-source short-circuit checks.  
+- `CircuitRenderer` supports full `dark` and `light` (bright screen) canvas palettes, upright rotated resistor labels, 4-direction rotated Ground rendering, and red hover highlights for the Delete tool.  
+- `App` manages 50-step Undo/Redo history (including value edits on commit), `rotateSelected()`, `deleteSelected()`, `eraser` tool mode, `toggleTheme()` persisted in `localStorage`, and keyboard shortcuts (`Ctrl+Z`, `Ctrl+Y`, `Space`, `Shift+R`, `Del`, `X`, `T`).
+
+**Manual Verification:**
+```
+1. Gate check (12 V + 2 × 1 kΩ series) → I = 6.0000 mA  ✓
+2. Rotate R1 (3,1)-(5,1) → (4,0)-(4,2) → (5,1)-(3,1) upright label → Undo restores original  ✓
+3. Delete via Delete tool (X) & Delete Selected → Undo restores exact label & value  ✓
+4. Bright / Dark toggle switches both UI panels and canvas grid/components cleanly  ✓
+```
+
+---
+
 ## Viva Preparation — Key Questions & Answers
-*(Must be able to explain the solver in my own words)*
+*(Must be able to explain the solver and editor in my own words)*
 
 **Q: What is nodal analysis?**  
 Apply KCL (Kirchhoff's Current Law) at every non-ground node. Express branch currents in terms of node voltages using Ohm's Law (I = V/R), then solve the resulting system of linear equations.
@@ -219,6 +255,9 @@ Solves the matrix equation A·x = b. x contains all unknown node voltages and vo
 **Q: Why is the mid-node exactly 6 V with two equal resistors?**  
 Voltage divider rule: V_mid = V_source × R2 / (R1 + R2) = 12 × 1000/2000 = 6 V. Because it is a series circuit with one loop, the same 6 mA flows through both resistors.
 
+**Q: How does Undo/Redo preserve component IDs and labels?**  
+`CircuitGraph.cloneState()` deep-copies the `components` array along with `_nextId` and `_labelCounters`. Before any edit, a snapshot is pushed to `undoStack`; undoing pushes the current snapshot to `redoStack` and restores the previous snapshot via `restoreState()`.
+
 ---
 
-*Phase 1 complete — 6 prompts used — all results verified against hand calculations.*
+*Phase 1–3 features complete — solver, visual editor (rotate, delete, undo/redo), and bright/dark screen verified.*

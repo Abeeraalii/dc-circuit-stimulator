@@ -14,8 +14,61 @@ class App {
     this.firstNode    = null;
     this.selectedComp = null;
 
+    // Undo / Redo history
+    this.undoStack  = [];
+    this.redoStack  = [];
+    this.maxHistory = 50;
+    this._valueEditSnapshot = null;
+    this._valueBeforeEdit   = null;
+
+    this.theme = 'dark';
+
+    this._initTheme();
     this._bindEvents();
-    this.loadDefault();
+    this.loadDefault(true);
+    this._updateActionButtons();
+  }
+
+  // ── Theme (Bright / Dark Screen) ─────────────────────────
+  _initTheme() {
+    let saved = 'dark';
+    try {
+      saved = localStorage.getItem('dc-sim-theme') || 'dark';
+    } catch (_) {}
+    this.applyTheme(saved, false);
+  }
+
+  applyTheme(theme, persist = true) {
+    this.theme = theme === 'light' ? 'light' : 'dark';
+    if (this.theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+
+    const iconEl  = document.getElementById('theme-icon');
+    const labelEl = document.getElementById('theme-label');
+    const btnEl   = document.getElementById('btn-theme');
+    if (iconEl && labelEl) {
+      if (this.theme === 'light') {
+        iconEl.textContent  = '🌙';
+        labelEl.textContent = 'Dark';
+        if (btnEl) btnEl.title = 'Switch to Dark Screen (T)';
+      } else {
+        iconEl.textContent  = '☀️';
+        labelEl.textContent = 'Bright';
+        if (btnEl) btnEl.title = 'Switch to Bright Screen (T)';
+      }
+    }
+
+    if (persist) {
+      try { localStorage.setItem('dc-sim-theme', this.theme); } catch (_) {}
+    }
+    this.renderer.setTheme(this.theme);
+  }
+
+  toggleTheme() {
+    this.applyTheme(this.theme === 'dark' ? 'light' : 'dark');
   }
 
   // ── Event Binding ────────────────────────────────────────
@@ -28,36 +81,103 @@ class App {
     // Canvas
     this.canvas.addEventListener('mousemove',  e => this._onMove(e));
     this.canvas.addEventListener('click',      e => this._onClick(e));
-    this.canvas.addEventListener('mouseleave', ()  => { this.renderer.hoverNode = null; this.renderer.draw(); });
+    this.canvas.addEventListener('mouseleave', () => {
+      this.renderer.hoverNode     = null;
+      this.renderer.hoverDeleteId = null;
+      this.renderer.draw();
+    });
+
+    // Property value undo snapshot tracking
+    const propInput = document.getElementById('prop-value');
+    if (propInput) {
+      propInput.addEventListener('focus', () => {
+        if (this.selectedComp && !this._valueEditSnapshot) {
+          this._valueEditSnapshot = this.graph.cloneState();
+          this._valueBeforeEdit   = this.selectedComp.value;
+        }
+      });
+      propInput.addEventListener('blur', () => {
+        this._commitPendingValueEdit();
+        if (this.selectedComp) propInput.value = this.selectedComp.value;
+      });
+      propInput.addEventListener('change', () => this._commitPendingValueEdit());
+    }
 
     // Keyboard shortcuts
     document.addEventListener('keydown', e => {
-      if (document.activeElement.tagName === 'INPUT') return;
-      if (e.key === 'Delete' || e.key === 'Backspace') this.deleteSelected();
-      if (e.key === 'Escape') this._cancelPlacement();
-      if (e.key === 's') this.setTool('select');
-      if (e.key === 'w') this.setTool('wire');
-      if (e.key === 'r') this.setTool('resistor');
-      if (e.key === 'v') this.setTool('vsource');
-      if (e.key === 'g') this.setTool('ground');
+      const inInput = document.activeElement && document.activeElement.tagName === 'INPUT';
+      if (inInput) {
+        if (e.key === 'Enter' || e.key === 'Escape') document.activeElement.blur();
+        return;
+      }
+
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        this.undo();
+        return;
+      }
+      if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        this.redo();
+        return;
+      }
+      if (mod || e.altKey) return;
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        this.deleteSelected();
+        return;
+      }
+      if (e.code === 'Space' || (e.shiftKey && key === 'r')) {
+        if (this.selectedComp) {
+          e.preventDefault();
+          this.rotateSelected();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (this.firstNode) this._cancelPlacement();
+        else if (this.selectedComp) this._selectComp(null);
+        return;
+      }
+      if (key === 's') this.setTool('select');
+      if (key === 'w') this.setTool('wire');
+      if (key === 'x') this.setTool('eraser');
+      if (key === 'r') this.setTool('resistor');
+      if (key === 'v') this.setTool('vsource');
+      if (key === 'g') this.setTool('ground');
+      if (key === 't') this.toggleTheme();
     });
   }
 
   // ── Tool Management ──────────────────────────────────────
   setTool(tool) {
+    this._commitPendingValueEdit();
     this._cancelPlacement();
     this.tool = tool;
+    this.renderer.hoverDeleteId = null;
 
     document.querySelectorAll('[data-tool]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tool === tool);
     });
 
-    const cursors = { select:'default', wire:'crosshair', resistor:'crosshair', vsource:'crosshair', ground:'cell' };
+    const cursors = {
+      select:   'default',
+      wire:     'crosshair',
+      eraser:   'pointer',
+      resistor: 'crosshair',
+      vsource:  'crosshair',
+      ground:   'cell'
+    };
     this.canvas.style.cursor = cursors[tool] || 'crosshair';
 
     const hints = {
-      select:   'Click a component to select it and edit its value. Press Del to remove.',
+      select:   'Click a component to select, edit, rotate (Space) or delete (Del).',
       wire:     'Click node → click another node to draw a wire. (W)',
+      eraser:   'Click any component or wire to delete it. (X · Ctrl+Z to undo)',
       resistor: 'Click node → click another node to place a resistor. (R)',
       vsource:  'Click (+) node → click (−) node to place voltage source. (V)',
       ground:   'Click any node to place a GND reference. (G)'
@@ -65,11 +185,10 @@ class App {
     document.getElementById('hint-text').textContent = hints[tool] || '';
 
     if (tool !== 'select') {
-      this.selectedComp = null;
-      this.renderer.selectedId = null;
-      document.getElementById('prop-panel').style.display = 'none';
+      this._selectComp(null);
+    } else {
+      this.renderer.draw();
     }
-    this.renderer.draw();
   }
 
   _cancelPlacement() {
@@ -78,15 +197,100 @@ class App {
     this.renderer.draw();
   }
 
+  // ── Undo / Redo History ──────────────────────────────────
+  _pushSnapshot(snapshot) {
+    this.undoStack.push(snapshot);
+    if (this.undoStack.length > this.maxHistory) this.undoStack.shift();
+    this.redoStack = [];
+    this._updateActionButtons();
+  }
+
+  _pushUndo() {
+    this._pushSnapshot(this.graph.cloneState());
+  }
+
+  _commitPendingValueEdit() {
+    if (!this._valueEditSnapshot) return;
+    if (this.selectedComp) {
+      const current = this.graph.components.find(c => c.id === this.selectedComp.id);
+      if (current && current.value !== this._valueBeforeEdit) {
+        this._pushSnapshot(this._valueEditSnapshot);
+      }
+    }
+    this._valueEditSnapshot = null;
+    this._valueBeforeEdit   = null;
+  }
+
+  undo() {
+    this._commitPendingValueEdit();
+    if (this.undoStack.length === 0) return;
+
+    this.redoStack.push(this.graph.cloneState());
+    const prev = this.undoStack.pop();
+    this.graph.restoreState(prev);
+
+    this.firstNode = null;
+    this.renderer.firstNode = null;
+    this.renderer.results   = null;
+    this._syncSelectionAfterRestore();
+    this._updateActionButtons();
+    this.renderer.draw();
+  }
+
+  redo() {
+    this._commitPendingValueEdit();
+    if (this.redoStack.length === 0) return;
+
+    this.undoStack.push(this.graph.cloneState());
+    const next = this.redoStack.pop();
+    this.graph.restoreState(next);
+
+    this.firstNode = null;
+    this.renderer.firstNode = null;
+    this.renderer.results   = null;
+    this._syncSelectionAfterRestore();
+    this._updateActionButtons();
+    this.renderer.draw();
+  }
+
+  _syncSelectionAfterRestore() {
+    const keepId = this.selectedComp?.id;
+    const match  = keepId ? this.graph.components.find(c => c.id === keepId) : null;
+    this._selectComp(match || null);
+  }
+
+  _updateActionButtons() {
+    const undoBtn   = document.getElementById('btn-undo');
+    const redoBtn   = document.getElementById('btn-redo');
+    const rotateBtn = document.getElementById('btn-rotate');
+    const deleteBtn = document.getElementById('btn-delete');
+    if (undoBtn)   undoBtn.disabled   = this.undoStack.length === 0;
+    if (redoBtn)   redoBtn.disabled   = this.redoStack.length === 0;
+    if (rotateBtn) rotateBtn.disabled = !this.selectedComp;
+    if (deleteBtn) deleteBtn.disabled = !this.selectedComp;
+  }
+
   // ── Canvas Interaction ───────────────────────────────────
   _canvasPos(e) {
     const rect = this.canvas.getBoundingClientRect();
-    return { px: e.clientX - rect.left, py: e.clientY - rect.top };
+    const scaleX = this.renderer.LW / rect.width;
+    const scaleY = this.renderer.LH / rect.height;
+    return {
+      px: (e.clientX - rect.left) * scaleX,
+      py: (e.clientY - rect.top)  * scaleY
+    };
   }
 
   _onMove(e) {
     const { px, py } = this._canvasPos(e);
-    this.renderer.hoverNode = this.renderer.pixelToNode(px, py);
+    if (this.tool === 'eraser') {
+      const target = this.graph.findNearPoint(px, py, this.renderer.CELL, this.renderer.OX, this.renderer.OY);
+      this.renderer.hoverDeleteId = target ? target.id : null;
+      this.renderer.hoverNode     = null;
+    } else {
+      this.renderer.hoverDeleteId = null;
+      this.renderer.hoverNode     = this.tool === 'select' ? null : this.renderer.pixelToNode(px, py);
+    }
     this.renderer.draw();
   }
 
@@ -96,8 +300,23 @@ class App {
 
     // --- Select tool ---
     if (this.tool === 'select') {
+      this._commitPendingValueEdit();
       const comp = this.graph.findNearPoint(px, py, this.renderer.CELL, this.renderer.OX, this.renderer.OY);
       this._selectComp(comp);
+      return;
+    }
+
+    // --- Eraser / Delete tool ---
+    if (this.tool === 'eraser') {
+      this._commitPendingValueEdit();
+      const comp = this.graph.findNearPoint(px, py, this.renderer.CELL, this.renderer.OX, this.renderer.OY);
+      if (!comp) return;
+      this._pushUndo();
+      this.graph.removeById(comp.id);
+      if (this.selectedComp?.id === comp.id) this._selectComp(null);
+      this.renderer.hoverDeleteId = null;
+      this.renderer.results       = null;
+      this.renderer.draw();
       return;
     }
 
@@ -105,7 +324,9 @@ class App {
 
     // --- Ground: single-node placement ---
     if (this.tool === 'ground') {
+      this._pushUndo();
       this.graph.addComponent('G', node);
+      this.renderer.results = null;
       this.renderer.draw();
       return;
     }
@@ -122,22 +343,27 @@ class App {
       const vals    = { W: 0, R: 1000, V: 12 };
       const type    = typeMap[this.tool];
 
+      this._pushUndo();
       this.graph.addComponent(type, this.firstNode, node, vals[type]);
+      this.renderer.results = null;
       this._cancelPlacement();
     }
   }
 
-  // ── Component Selection & Properties ────────────────────
+  // ── Component Selection, Rotate & Delete ─────────────────
   _selectComp(comp) {
+    this._valueEditSnapshot = null;
+    this._valueBeforeEdit   = null;
     this.selectedComp = comp;
     this.renderer.selectedId = comp?.id ?? null;
+    this._updateActionButtons();
     this.renderer.draw();
 
     const panel = document.getElementById('prop-panel');
     if (!comp) { panel.style.display = 'none'; return; }
 
     panel.style.display = 'block';
-    document.getElementById('prop-name').textContent  = comp.label || comp.type;
+    document.getElementById('prop-name').textContent  = comp.label || (comp.type === 'W' ? 'Wire' : comp.type);
     document.getElementById('prop-value').value       = comp.value;
     document.getElementById('prop-value').disabled    = comp.type === 'W' || comp.type === 'G';
 
@@ -151,29 +377,55 @@ class App {
     if (!this.selectedComp) return;
     const num = parseFloat(val);
     if (isNaN(num) || num <= 0) return;
+    if (!this._valueEditSnapshot) {
+      this._valueEditSnapshot = this.graph.cloneState();
+      this._valueBeforeEdit   = this.selectedComp.value;
+    }
     const c = this.graph.components.find(c => c.id === this.selectedComp.id);
     if (c) { c.value = num; this.selectedComp.value = num; }
+    this.renderer.results = null;
+    this.renderer.draw();
+  }
+
+  rotateSelected() {
+    if (!this.selectedComp) {
+      document.getElementById('hint-text').textContent = 'Select a component first to rotate it.';
+      return;
+    }
+    this._commitPendingValueEdit();
+    const snap = this.graph.cloneState();
+    const res  = this.graph.rotateComponent(this.selectedComp.id, this.renderer.COLS, this.renderer.ROWS);
+    if (!res.ok) {
+      document.getElementById('hint-text').textContent = res.error;
+      return;
+    }
+
+    this._pushSnapshot(snap);
+    this.selectedComp     = this.graph.components.find(c => c.id === this.selectedComp.id) || null;
+    this.renderer.results = null;
+    document.getElementById('hint-text').textContent = 'Rotated 90° clockwise. Press Space to rotate again or Ctrl+Z to undo.';
     this.renderer.draw();
   }
 
   deleteSelected() {
     if (!this.selectedComp) return;
+    this._commitPendingValueEdit();
+    this._pushUndo();
     this.graph.removeById(this.selectedComp.id);
-    this.selectedComp = null;
-    this.renderer.selectedId  = null;
-    this.renderer.results     = null;
-    document.getElementById('prop-panel').style.display = 'none';
+    this._selectComp(null);
+    this.renderer.results = null;
     this.renderer.draw();
   }
 
   clearAll() {
+    if (this.graph.components.length === 0) return;
     if (!confirm('Clear all components from the canvas?')) return;
+    this._commitPendingValueEdit();
+    this._pushUndo();
     this.graph.clear();
-    this.selectedComp     = null;
-    this.renderer.selectedId = null;
-    this.renderer.results    = null;
-    document.getElementById('prop-panel').style.display = 'none';
-    this._setResultsHTML(`<div class="r-empty"><div class="r-empty-icon">🧹</div><p>Canvas cleared.</p></div>`);
+    this._selectComp(null);
+    this.renderer.results = null;
+    this._setResultsHTML(`<div class="r-empty"><div class="r-empty-icon">🧹</div><p>Canvas cleared. Press <strong>Ctrl+Z</strong> to undo.</p></div>`);
     this.renderer.draw();
   }
 
@@ -190,12 +442,14 @@ class App {
    *  (1,5)────────────── wire ─────────────────────────(9,5)
    *   GND
    */
-  loadDefault() {
+  loadDefault(isInitial = false) {
+    this._commitPendingValueEdit();
+    if (!isInitial && this.graph.components.length > 0) {
+      this._pushUndo();
+    }
     this.graph.clear();
-    this.renderer.results    = null;
-    this.selectedComp        = null;
-    this.renderer.selectedId = null;
-    document.getElementById('prop-panel').style.display = 'none';
+    this.renderer.results = null;
+    this._selectComp(null);
 
     // r1 = + terminal, r2 = − terminal for voltage source
     this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 12);   // V1: +top −bottom
@@ -215,11 +469,13 @@ class App {
            Click <strong>▶ Run Analysis</strong> to verify!</p>
       </div>`);
 
+    this._updateActionButtons();
     this.renderer.draw();
   }
 
   // ── Solve ────────────────────────────────────────────────
   solve() {
+    this._commitPendingValueEdit();
     this.renderer.results = null;
 
     const btn = document.getElementById('btn-solve');

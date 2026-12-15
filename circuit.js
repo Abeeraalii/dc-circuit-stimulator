@@ -25,12 +25,13 @@ class CircuitGraph {
     const labels   = { R: `R${n}`, V: `V${n}`, W: '', G: 'GND' };
 
     const comp = {
-      id:    this._nextId++,
+      id:       this._nextId++,
       type,
-      r1:    { ...r1 },
-      r2:    r2 ? { ...r2 } : null,
-      value: value !== null ? value : defaults[type],
-      label: labels[type]
+      r1:       { ...r1 },
+      r2:       r2 ? { ...r2 } : null,
+      value:    value !== null ? value : defaults[type],
+      label:    labels[type],
+      rotation: 0
     };
     this.components.push(comp);
     return comp;
@@ -46,20 +47,111 @@ class CircuitGraph {
     this._labelCounters = { R: 0, V: 0, W: 0, G: 0 };
   }
 
+  /** Deep-copy current circuit state for undo/redo history. */
+  cloneState() {
+    return {
+      components: this.components.map(c => ({
+        ...c,
+        r1: { ...c.r1 },
+        r2: c.r2 ? { ...c.r2 } : null
+      })),
+      nextId: this._nextId,
+      labelCounters: { ...this._labelCounters }
+    };
+  }
+
+  /** Restore a previously cloned circuit state. */
+  restoreState(snapshot) {
+    this.components = snapshot.components.map(c => ({
+      ...c,
+      r1: { ...c.r1 },
+      r2: c.r2 ? { ...c.r2 } : null
+    }));
+    this._nextId = snapshot.nextId;
+    this._labelCounters = { ...snapshot.labelCounters };
+  }
+
+  /**
+   * Rotate a component 90° clockwise on the grid.
+   * Ground rotates in place via `rotation`; 2-terminal parts rotate around
+   * their integer midpoint (if centered) or around `r1`, clamped to grid bounds.
+   * Returns { ok: boolean, error?: string }.
+   */
+  rotateComponent(id, cols, rows) {
+    const comp = this.components.find(c => c.id === id);
+    if (!comp) return { ok: false, error: 'Component not found.' };
+
+    if (comp.type === 'G' || !comp.r2) {
+      comp.rotation = ((comp.rotation || 0) + 90) % 360;
+      return { ok: true };
+    }
+
+    const dx = comp.r2.col - comp.r1.col;
+    const dy = comp.r2.row - comp.r1.row;
+    const ndx = -dy;
+    const ndy = dx;
+
+    if (Math.abs(ndx) >= cols || Math.abs(ndy) >= rows) {
+      return { ok: false, error: 'Component is too long to rotate inside the grid.' };
+    }
+
+    let nr1, nr2;
+    const hasIntCenter = (comp.r1.col + comp.r2.col) % 2 === 0 && (comp.r1.row + comp.r2.row) % 2 === 0;
+    if (hasIntCenter) {
+      const cx = (comp.r1.col + comp.r2.col) / 2;
+      const cy = (comp.r1.row + comp.r2.row) / 2;
+      nr1 = { col: cx - Math.round(ndx / 2), row: cy - Math.round(ndy / 2) };
+      nr2 = { col: cx + Math.round(ndx / 2), row: cy + Math.round(ndy / 2) };
+    } else {
+      nr1 = { ...comp.r1 };
+      nr2 = { col: comp.r1.col + ndx, row: comp.r1.row + ndy };
+    }
+
+    // Shift minimally to keep both terminals within [0..cols-1, 0..rows-1]
+    const minCol = Math.min(nr1.col, nr2.col);
+    const maxCol = Math.max(nr1.col, nr2.col);
+    const minRow = Math.min(nr1.row, nr2.row);
+    const maxRow = Math.max(nr1.row, nr2.row);
+
+    let shiftX = 0, shiftY = 0;
+    if (minCol < 0) shiftX = -minCol;
+    else if (maxCol >= cols) shiftX = (cols - 1) - maxCol;
+    if (minRow < 0) shiftY = -minRow;
+    else if (maxRow >= rows) shiftY = (rows - 1) - maxRow;
+
+    comp.r1 = { col: nr1.col + shiftX, row: nr1.row + shiftY };
+    comp.r2 = { col: nr2.col + shiftX, row: nr2.row + shiftY };
+    return { ok: true };
+  }
+
   /**
    * Find a component nearest to pixel (px, py) on the canvas.
-   * Returns the component or null if none within threshold.
+   * Returns the closest component within threshold, or null.
    */
-  findNearPoint(px, py, cellSize, ox, oy, threshold = 16) {
+  findNearPoint(px, py, cellSize, ox, oy, threshold = 18) {
+    let best = null;
+    let bestDist = threshold;
+
     for (let i = this.components.length - 1; i >= 0; i--) {
       const c = this.components[i];
       const x1 = ox + c.r1.col * cellSize;
       const y1 = oy + c.r1.row * cellSize;
-      const x2 = c.r2 ? ox + c.r2.col * cellSize : x1;
-      const y2 = c.r2 ? oy + c.r2.row * cellSize : y1;
-      if (this._distSeg(px, py, x1, y1, x2, y2) < threshold) return c;
+      let x2 = c.r2 ? ox + c.r2.col * cellSize : x1;
+      let y2 = c.r2 ? oy + c.r2.row * cellSize : y1;
+
+      if (c.type === 'G') {
+        const rad = ((c.rotation || 0) * Math.PI) / 180;
+        x2 = x1 - Math.sin(rad) * 20;
+        y2 = y1 + Math.cos(rad) * 20;
+      }
+
+      const d = this._distSeg(px, py, x1, y1, x2, y2);
+      if (d < bestDist) {
+        bestDist = d;
+        best = c;
+      }
     }
-    return null;
+    return best;
   }
 
   _distSeg(px, py, x1, y1, x2, y2) {
@@ -102,12 +194,16 @@ class CircuitGraph {
         union(`${c.r1.col},${c.r1.row}`, `${c.r2.col},${c.r2.row}`);
     }
 
-    // --- 3. Find ground reference ---
-    const gndComp = this.components.find(c => c.type === 'G');
-    if (!gndComp)
+    // --- 3. Find and merge ground references ---
+    const gndComps = this.components.filter(c => c.type === 'G');
+    if (gndComps.length === 0)
       return { error: 'No ground symbol found. Add a GND to complete the circuit.' };
 
-    const groundRoot = find(`${gndComp.r1.col},${gndComp.r1.row}`);
+    const firstGndKey = `${gndComps[0].r1.col},${gndComps[0].r1.row}`;
+    for (let i = 1; i < gndComps.length; i++) {
+      union(firstGndKey, `${gndComps[i].r1.col},${gndComps[i].r1.row}`);
+    }
+    const groundRoot = find(firstGndKey);
 
     // --- 4. Assign solver node indices ---
     const roots = new Set([...allKeys].map(find));
@@ -148,6 +244,10 @@ class CircuitGraph {
       const r2Root = find(`${c.r2.col},${c.r2.row}`);
       const from = nodeIndex.get(r1Root) ?? 0;
       const to   = nodeIndex.get(r2Root) ?? 0;
+
+      if (c.type === 'V' && from === to) {
+        return { error: `Short circuit: ${c.label} (+) and (−) terminals are connected to the same node.` };
+      }
 
       elements.push({ type: c.type, from, to, value: c.value, label: c.label, compId: c.id });
     }

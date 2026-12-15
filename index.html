@@ -8,6 +8,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="style.css"/>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('dc-sim-theme') === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body>
 
@@ -18,10 +27,30 @@
     <span>DC Circuit Simulator</span>
   </div>
 
+  <div class="header-actions" role="toolbar" aria-label="Edit actions">
+    <button class="hdr-btn" id="btn-undo" onclick="app.undo()" disabled title="Undo (Ctrl+Z)">
+      <span class="hdr-ico">↶</span><span class="hdr-lbl">Undo</span>
+    </button>
+    <button class="hdr-btn" id="btn-redo" onclick="app.redo()" disabled title="Redo (Ctrl+Y)">
+      <span class="hdr-ico">↷</span><span class="hdr-lbl">Redo</span>
+    </button>
+    <span class="hdr-sep" aria-hidden="true"></span>
+    <button class="hdr-btn" id="btn-rotate" onclick="app.rotateSelected()" disabled title="Rotate selected 90° (Space / Shift+R)">
+      <span class="hdr-ico">↻</span><span class="hdr-lbl">Rotate</span>
+    </button>
+    <button class="hdr-btn danger" id="btn-delete" onclick="app.deleteSelected()" disabled title="Delete selected (Del)">
+      <span class="hdr-ico">🗑</span><span class="hdr-lbl">Delete</span>
+    </button>
+  </div>
+
   <button class="btn-solve" id="btn-solve" onclick="app.solve()">▶ Run Analysis</button>
 
   <div class="header-right">
-    <span class="phase-tag">Phase 1 · Series Solver</span>
+    <button class="theme-toggle" id="btn-theme" onclick="app.toggleTheme()" title="Switch Bright / Dark Screen (T)">
+      <span id="theme-icon">☀️</span>
+      <span id="theme-label">Bright</span>
+    </button>
+    <span class="phase-tag">Phase 3 · Visual Editor</span>
   </div>
 </header>
 
@@ -33,7 +62,7 @@
 
     <div class="tool-group-label">Tools</div>
     <div class="tool-grid">
-      <button class="tool-btn active" data-tool="select" title="Select (S)">
+      <button class="tool-btn active" data-tool="select" title="Select &amp; Edit (S)">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
           <path d="M4 2 L16 10 L10 11 L7 17 Z" fill="currentColor"/>
         </svg>
@@ -46,6 +75,12 @@
           <circle cx="18" cy="10" r="2" fill="currentColor"/>
         </svg>
         <span>Wire</span>
+      </button>
+      <button class="tool-btn eraser-tool" data-tool="eraser" title="Delete Component (X)" style="grid-column:1/-1">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M4 6 H16 M7 6 V4 H13 V6 M6 6 L7 16 H13 L14 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Delete Tool</span>
       </button>
     </div>
 
@@ -81,7 +116,6 @@
     <div class="tool-group-label">Actions</div>
     <div class="action-list">
       <button class="action-btn" onclick="app.loadDefault()" id="btn-load">↺ Load Example</button>
-      <button class="action-btn" onclick="app.deleteSelected()">🗑 Delete Selected</button>
       <button class="action-btn danger" onclick="app.clearAll()">✕ Clear All</button>
     </div>
 
@@ -98,6 +132,10 @@
         <div class="prop-name-row">
           <span class="prop-label-sm">Label:</span>
           <span id="prop-name" class="prop-name">R1</span>
+        </div>
+        <div class="prop-actions">
+          <button class="prop-mini-btn" onclick="app.rotateSelected()" title="Rotate 90° (Space)">↻ Rotate</button>
+          <button class="prop-mini-btn danger" onclick="app.deleteSelected()" title="Delete (Del)">🗑 Delete</button>
         </div>
       </div>
     </div>
