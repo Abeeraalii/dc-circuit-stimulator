@@ -252,9 +252,23 @@ class CircuitGraph {
       elements.push({ type: c.type, from, to, value: c.value, label: c.label, compId: c.id });
     }
 
-    // Must have at least one voltage source
+    // Must have at least one voltage or current source
     if (!elements.some(e => e.type === 'V' || e.type === 'I'))
       return { error: 'No voltage source found. Add a V source to power the circuit.' };
+
+    // Detect dangling / unconnected component terminals (non-ground nodes with degree < 2)
+    const nodeDegree = new Map();
+    for (const el of elements) {
+      nodeDegree.set(el.from, (nodeDegree.get(el.from) || 0) + 1);
+      nodeDegree.set(el.to,   (nodeDegree.get(el.to)   || 0) + 1);
+    }
+    for (const [ni, deg] of nodeDegree) {
+      if (ni !== 0 && deg < 2) {
+        const pos = nodeGridMap.get(ni);
+        const loc = pos ? ` near (${pos.col}, ${pos.row})` : '';
+        return { error: `Unconnected terminal${loc}: connect both ends of every component to complete the circuit.` };
+      }
+    }
 
     return { nodeCount, elements, nodeGridMap, error: null };
   }

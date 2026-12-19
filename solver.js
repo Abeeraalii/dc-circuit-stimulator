@@ -34,7 +34,9 @@ class CircuitSolver {
 
     // Stamp resistors into the G sub-matrix
     elements.filter(e => e.type === 'R').forEach(e => {
-      if (e.value <= 0) throw new Error(`${e.label || 'Resistor'}: resistance must be > 0 Ω.`);
+      if (!Number.isFinite(e.value) || e.value <= 0) {
+        throw new Error(`${e.label || 'Resistor'}: resistance must be > 0 Ω.`);
+      }
       const g = 1 / e.value;
       const p = e.from - 1;   // 0-indexed non-ground index (-1 = ground, skip)
       const q = e.to - 1;
@@ -127,6 +129,7 @@ class CircuitSolver {
       x[i] = M[i][n];
       for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j];
       x[i] /= M[i][i];
+      if (!Number.isFinite(x[i])) return null;
     }
     return x;
   }

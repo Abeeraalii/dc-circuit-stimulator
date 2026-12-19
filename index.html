@@ -113,9 +113,11 @@
       </button>
     </div>
 
-    <div class="tool-group-label">Actions</div>
+    <div class="tool-group-label">Examples</div>
     <div class="action-list">
-      <button class="action-btn" onclick="app.loadDefault()" id="btn-load">↺ Load Example</button>
+      <button class="action-btn" onclick="app.loadPreset('series')" id="btn-preset-series" title="12 V + 2 × 1 kΩ series (6 mA)">⚡ Series (6 mA)</button>
+      <button class="action-btn" onclick="app.loadPreset('series-parallel')" id="btn-preset-sp" title="12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ) (8 mA, 4 V)">🔀 Series-Parallel (8 mA)</button>
+      <button class="action-btn" onclick="app.loadPreset('two-sources')" id="btn-preset-2src" title="10 V – 1 kΩ – A – 1 kΩ – 15 V, 1 kΩ to GND (A = 8.33 V)">🔋 Two Sources (8.33 V)</button>
       <button class="action-btn danger" onclick="app.clearAll()">✕ Clear All</button>
     </div>
 

@@ -240,6 +240,34 @@ Updated `circuit.js`, `renderer.js`, `index.html`, `style.css`, and `app.js`.
 
 ---
 
+### Prompt 8 — Checklist Part 1 (Items 1 & 2): Series-Parallel & Two-Sources Circuits + Solver Guards
+
+**Date:** 19 December 2026  
+**Tool:** Antigravity AI (Google DeepMind)  
+**Prompt:**
+
+> Complete the first two items from the Solver Verification Checklist (Part 1, due Tue 22 Dec) and make sure all solver/UI files, `PROMPTS.md`, `README.md`, and the live GitHub Pages deployment are updated:
+>
+> 1. **Series-Parallel (`12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ)`):** Add a one-click example preset and verify the MNA solver outputs **8.0000 mA** total current, **4.0000 mA** per parallel branch, and **4.0000 V** across the parallel pair.
+> 2. **Two Sources (`10 V – 1 kΩ – A – 1 kΩ – 15 V`, with `1 kΩ` from A to ground):** Add a one-click example preset and verify the MNA solver outputs **V_A = 8.3333 V** (8.33 V), **1.6667 mA** (1.67 mA) from the 10 V branch, **6.6667 mA** (6.67 mA) from the 15 V branch, and **8.3333 mA** through the ground resistor.
+> 3. **Solver Safety Guards:** Add explicit netlist validation in `circuit.js` for unconnected/dangling component terminals (in addition to missing ground and shorted voltage sources) and `Number.isFinite` checks in `solver.js` so invalid circuits show clear error messages with zero `NaN` or crashes.
+
+**Result:** ✅ Worked  
+Updated `circuit.js`, `solver.js`, `index.html`, `app.js`, `PROMPTS.md`, and `README.md`.
+- Added **Series-Parallel (8 mA)** and **Two Sources (8.33 V)** example buttons alongside **Series (6 mA)** in the left panel.
+- Added verification banners in `app.js` confirming expected values when solved (`✅ Series-Parallel PASSED` and `✅ Two Sources PASSED`).
+- Added dangling-terminal detection (`deg < 2` for non-ground nodes) in `circuit.js` and `Number.isFinite` guards in `solver.js`.
+
+**Manual Verification:**
+```
+1. Series-Parallel: 12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ)
+   Solver output: V1 = 12.0000 V, V2 = 4.0000 V, I_V1 = 8.0000 mA, I_R1 = 8.0000 mA, I_R2 = 4.0000 mA, I_R3 = 4.0000 mA  ✓
+2. Two Sources: 10 V – 1 kΩ – A – 1 kΩ – 15 V, 1 kΩ from A to GND
+   Solver output: V_A = 8.3333 V (8.33 V), I_R1 = 1.6667 mA (1.67 mA), I_R3 = 6.6667 mA (6.67 mA), I_R2 = 8.3333 mA  ✓
+```
+
+---
+
 ## Viva Preparation — Key Questions & Answers
 *(Must be able to explain the solver and editor in my own words)*
 

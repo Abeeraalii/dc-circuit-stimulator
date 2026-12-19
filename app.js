@@ -22,10 +22,11 @@ class App {
     this._valueBeforeEdit   = null;
 
     this.theme = 'dark';
+    this.currentPreset = 'series';
 
     this._initTheme();
     this._bindEvents();
-    this.loadDefault(true);
+    this.loadPreset('series', true);
     this._updateActionButtons();
   }
 
@@ -429,20 +430,18 @@ class App {
     this.renderer.draw();
   }
 
-  // ── Default Circuit ──────────────────────────────────────
-  /**
-   * Pre-loads a 12V + 2×1kΩ series circuit.
-   * Expected: I = 12V / 2000Ω = 6mA  ← gate check!
-   *
-   * Grid layout:
-   *  (1,1)──wire──(3,1)──R1──(5,1)──wire──(7,1)──R2──(9,1)
-   *    |                                                   |
-   *   V1(12V)                                           wire
-   *    |                                                   |
-   *  (1,5)────────────── wire ─────────────────────────(9,5)
-   *   GND
-   */
+  // ── Example Presets ──────────────────────────────────────
   loadDefault(isInitial = false) {
+    this.loadPreset('series', isInitial);
+  }
+
+  /**
+   * Load one of the verified circuit presets:
+   *  - 'series'          : 12 V + 2×1 kΩ → 6 mA
+   *  - 'series-parallel' : 12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ) → 8 mA, 4 mA/branch, 4 V
+   *  - 'two-sources'     : 10 V – 1 kΩ – A – 1 kΩ – 15 V, 1 kΩ to GND → A = 8.33 V
+   */
+  loadPreset(name = 'series', isInitial = false) {
     this._commitPendingValueEdit();
     if (!isInitial && this.graph.components.length > 0) {
       this._pushUndo();
@@ -450,25 +449,71 @@ class App {
     this.graph.clear();
     this.renderer.results = null;
     this._selectComp(null);
+    this.currentPreset = name;
 
-    // r1 = + terminal, r2 = − terminal for voltage source
-    this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 12);   // V1: +top −bottom
-    this.graph.addComponent('W', { col:1, row:1 }, { col:3, row:1 });        // top-left wire
-    this.graph.addComponent('R', { col:3, row:1 }, { col:5, row:1 }, 1000); // R1 = 1kΩ
-    this.graph.addComponent('W', { col:5, row:1 }, { col:7, row:1 });        // mid wire
-    this.graph.addComponent('R', { col:7, row:1 }, { col:9, row:1 }, 1000); // R2 = 1kΩ
-    this.graph.addComponent('W', { col:9, row:1 }, { col:9, row:5 });        // right wire down
-    this.graph.addComponent('W', { col:1, row:5 }, { col:9, row:5 });        // bottom ground rail
-    this.graph.addComponent('G', { col:1, row:5 });                          // GND symbol
+    let emptyHtml = '';
 
-    this._setResultsHTML(`
-      <div class="r-empty">
-        <div class="r-empty-icon">⚡</div>
-        <p>Default series circuit loaded.<br>
-           <strong>12 V + 2 × 1 kΩ → 6 mA</strong><br><br>
-           Click <strong>▶ Run Analysis</strong> to verify!</p>
-      </div>`);
+    if (name === 'series-parallel') {
+      this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 12);   // V1: 12 V
+      this.graph.addComponent('W', { col:1, row:1 }, { col:2, row:1 });
+      this.graph.addComponent('R', { col:2, row:1 }, { col:4, row:1 }, 1000); // R1: 1 kΩ series
+      this.graph.addComponent('W', { col:4, row:1 }, { col:5, row:1 });
+      this.graph.addComponent('W', { col:5, row:1 }, { col:8, row:1 });
+      this.graph.addComponent('R', { col:5, row:1 }, { col:5, row:5 }, 1000); // R2: 1 kΩ parallel
+      this.graph.addComponent('R', { col:8, row:1 }, { col:8, row:5 }, 1000); // R3: 1 kΩ parallel
+      this.graph.addComponent('W', { col:1, row:5 }, { col:5, row:5 });
+      this.graph.addComponent('W', { col:5, row:5 }, { col:8, row:5 });
+      this.graph.addComponent('G', { col:1, row:5 });
 
+      emptyHtml = `
+        <div class="r-empty">
+          <div class="r-empty-icon">🔀</div>
+          <p>Series-parallel circuit loaded.<br>
+             <strong>12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ)</strong><br>
+             Expect <strong>8 mA</strong>, <strong>4 mA/branch</strong>, <strong>4 V</strong><br><br>
+             Click <strong>▶ Run Analysis</strong> to solve!</p>
+        </div>`;
+    } else if (name === 'two-sources') {
+      this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 10);   // V1: 10 V
+      this.graph.addComponent('R', { col:1, row:1 }, { col:4, row:1 }, 1000); // R1: 1 kΩ (10V → A)
+      this.graph.addComponent('W', { col:4, row:1 }, { col:5, row:1 });
+      this.graph.addComponent('R', { col:5, row:1 }, { col:5, row:5 }, 1000); // R2: 1 kΩ (A → GND)
+      this.graph.addComponent('W', { col:5, row:1 }, { col:6, row:1 });
+      this.graph.addComponent('R', { col:9, row:1 }, { col:6, row:1 }, 1000); // R3: 1 kΩ (15V → A)
+      this.graph.addComponent('V', { col:9, row:1 }, { col:9, row:5 }, 15);   // V2: 15 V
+      this.graph.addComponent('W', { col:1, row:5 }, { col:5, row:5 });
+      this.graph.addComponent('W', { col:5, row:5 }, { col:9, row:5 });
+      this.graph.addComponent('G', { col:5, row:5 });
+
+      emptyHtml = `
+        <div class="r-empty">
+          <div class="r-empty-icon">🔋</div>
+          <p>Two-source circuit loaded.<br>
+             <strong>10 V – 1 kΩ – A – 1 kΩ – 15 V</strong><br>
+             Expect <strong>A = 8.33 V</strong>, <strong>1.67 mA</strong> &amp; <strong>6.67 mA</strong><br><br>
+             Click <strong>▶ Run Analysis</strong> to solve!</p>
+        </div>`;
+    } else {
+      // Default series circuit: 12V + 2×1kΩ → 6mA
+      this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 12);   // V1: +top −bottom
+      this.graph.addComponent('W', { col:1, row:1 }, { col:3, row:1 });        // top-left wire
+      this.graph.addComponent('R', { col:3, row:1 }, { col:5, row:1 }, 1000); // R1 = 1kΩ
+      this.graph.addComponent('W', { col:5, row:1 }, { col:7, row:1 });        // mid wire
+      this.graph.addComponent('R', { col:7, row:1 }, { col:9, row:1 }, 1000); // R2 = 1kΩ
+      this.graph.addComponent('W', { col:9, row:1 }, { col:9, row:5 });        // right wire down
+      this.graph.addComponent('W', { col:1, row:5 }, { col:9, row:5 });        // bottom ground rail
+      this.graph.addComponent('G', { col:1, row:5 });                          // GND symbol
+
+      emptyHtml = `
+        <div class="r-empty">
+          <div class="r-empty-icon">⚡</div>
+          <p>Default series circuit loaded.<br>
+             <strong>12 V + 2 × 1 kΩ → 6 mA</strong><br><br>
+             Click <strong>▶ Run Analysis</strong> to verify!</p>
+        </div>`;
+    }
+
+    this._setResultsHTML(emptyHtml);
     this._updateActionButtons();
     this.renderer.draw();
   }
@@ -512,18 +557,41 @@ class App {
     const { nodeVoltages, elements: elems } = result;
 
     // Identify main current from first voltage source
-    const vElem = elems.find(e => e.type === 'V');
-    const iA    = vElem ? Math.abs(vElem.current) : null;
-    const iMA   = iA !== null ? iA * 1000 : null;
+    const vElems = elems.filter(e => e.type === 'V');
+    const rElems = elems.filter(e => e.type === 'R');
+    const vElem  = vElems[0];
+    const iA     = vElem ? Math.abs(vElem.current) : null;
+    const iMA    = iA !== null ? iA * 1000 : null;
 
-    // Gate check: 12V / 2000Ω = 6mA
     let gateBanner = '';
     if (iMA !== null) {
-      const pass = Math.abs(iMA - 6) < 0.01;
+      const isGateSeries = vElems.length === 1 && rElems.length === 2 && Math.abs(iMA - 6) < 0.01;
+      const isSPPass     = vElems.length === 1 && rElems.length === 3 && Math.abs(iMA - 8) < 0.01 &&
+                           Object.values(nodeVoltages).some(v => Math.abs(v - 4) < 0.01);
+      const is2SrcPass   = vElems.length === 2 && rElems.length === 3 &&
+                           Object.values(nodeVoltages).some(v => Math.abs(v - 25 / 3) < 0.02);
+
+      let bannerClass = 'info';
+      let bannerTitle = 'ℹ️ Solve complete';
+      let bannerSub   = `I = ${iMA.toFixed(4)} mA`;
+
+      if (isGateSeries) {
+        bannerClass = 'pass';
+        bannerTitle = '✅ Gate Check PASSED';
+      } else if (isSPPass) {
+        bannerClass = 'pass';
+        bannerTitle = '✅ Series-Parallel PASSED';
+        bannerSub   = `I = ${iMA.toFixed(4)} mA · Pair = 4.0000 V`;
+      } else if (is2SrcPass) {
+        bannerClass = 'pass';
+        bannerTitle = '✅ Two Sources PASSED';
+        bannerSub   = `V_A = 8.3333 V`;
+      }
+
       gateBanner = `
-        <div class="gate-banner ${pass ? 'pass' : 'info'}">
-          ${pass ? '✅ Gate Check PASSED' : 'ℹ️ Solve complete'}
-          <span style="font-weight:400; margin-left:6px;">I = ${iMA.toFixed(4)} mA</span>
+        <div class="gate-banner ${bannerClass}">
+          ${bannerTitle}
+          <span style="font-weight:400; margin-left:6px;">${bannerSub}</span>
         </div>`;
     }
 
