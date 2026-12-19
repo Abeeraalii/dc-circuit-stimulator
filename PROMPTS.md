@@ -2,8 +2,7 @@
 
 **Project:** DC Circuit Simulator  
 **Student:** Abeeraalii  
-**Repository:** https://github.com/Abeeraalii/dc-circuit-stimulator  
-**AI Tool Used:** Antigravity AI (Google DeepMind)
+**Repository:** https://github.com/Abeeraalii/dc-circuit-stimulator
 
 > **Purpose:** This file records every prompt given to an AI assistant during development, as required by the project grading rules. Each entry includes the exact prompt text, what was produced, and whether it worked correctly.
 
@@ -18,7 +17,6 @@
 ### Prompt 1 — Project Understanding & Development Roadmap
 
 **Date:** 28 November 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > I am a university student building a DC Circuit Simulator as a semester project. The rules say: plain HTML, CSS, and JavaScript only — no frameworks. AI assistants are allowed. The project is worth 40% of my course grade. It has 5 phases:
@@ -41,7 +39,6 @@ AI read the milestone images, identified all 5 phases with their gate checks, an
 ### Prompt 2 — Explain Code Structure Before Writing Any Code
 
 **Date:** 28 November 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > Before writing any code, explain the complete code structure for a DC circuit simulator that matches this exact assignment requirement:
@@ -68,7 +65,6 @@ AI explained the complete architecture before writing a single line of code:
 ### Prompt 3 — Implement the MNA Solver
 
 **Date:** 28 November 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > Implement the Modified Nodal Analysis (MNA) solver in JavaScript inside `solver.js`. Requirements:
@@ -107,7 +103,6 @@ Solver output: I = 6.0000 mA  ✓  Gate check PASSED
 ### Prompt 4 — Interactive Canvas Grid and Component Drawing
 
 **Date:** 28 November 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > Build the interactive circuit editor using an HTML canvas. Requirements:
@@ -142,7 +137,6 @@ Solver output: I = 6.0000 mA  ✓  Gate check PASSED
 ### Prompt 5 — Professional Dark UI Design
 
 **Date:** 28 November 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > Style the simulator with a professional dark theme using only vanilla CSS (no frameworks or libraries). Requirements:
@@ -178,7 +172,6 @@ Complete `style.css` written with CSS custom properties defining the full design
 ### Prompt 6 — Gate Check Verification and Node Voltage Overlay
 
 **Date:** 28 November 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > The assignment says: *"Test it with a 12 V source and two 1 kΩ resistors in series. If it does not say 6 mA, you have found your first bug."*
@@ -213,7 +206,6 @@ Default circuit pre-wired on startup. After clicking Run Analysis: V1 = 12.0000 
 ### Prompt 7 — Add Rotate, Delete Tool, Undo/Redo, and Bright/Dark Screen Toggle
 
 **Date:** 15 December 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > Add the following visual editor and usability features to my DC Circuit Simulator in plain HTML, CSS, and JavaScript (no frameworks), and push the updated project to GitHub so my live GitHub Pages link stays up to date:
@@ -243,7 +235,6 @@ Updated `circuit.js`, `renderer.js`, `index.html`, `style.css`, and `app.js`.
 ### Prompt 8 — Checklist Part 1 (Items 1 & 2): Series-Parallel & Two-Sources Circuits + Solver Guards
 
 **Date:** 19 December 2026  
-**Tool:** Antigravity AI (Google DeepMind)  
 **Prompt:**
 
 > Complete the first two items from the Solver Verification Checklist (Part 1, due Tue 22 Dec) and make sure all solver/UI files, `PROMPTS.md`, `README.md`, and the live GitHub Pages deployment are updated:
