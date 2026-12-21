@@ -47,13 +47,29 @@ class CircuitSolver {
 
     // Stamp current sources into b
     elements.filter(e => e.type === 'I').forEach(e => {
+      if (!Number.isFinite(e.value)) {
+        throw new Error(`${e.label || 'Current source'}: invalid current value.`);
+      }
       const p = e.from - 1, q = e.to - 1;
       if (p >= 0) b[p] -= e.value;
       if (q >= 0) b[q] += e.value;
     });
 
     // Stamp voltage sources into B, C sub-matrices
+    const vPairs = new Set();
     vSources.forEach((e, k) => {
+      if (!Number.isFinite(e.value)) {
+        throw new Error(`${e.label || 'Voltage source'}: invalid voltage value.`);
+      }
+      if (e.from === e.to) {
+        throw new Error(`Short circuit: ${e.label || 'Voltage source'} (+) and (−) terminals are shorted.`);
+      }
+      const pairKey = e.from < e.to ? `${e.from}-${e.to}` : `${e.to}-${e.from}`;
+      if (vPairs.has(pairKey)) {
+        throw new Error(`Short circuit / conflict: multiple voltage sources connected across the same nodes.`);
+      }
+      vPairs.add(pairKey);
+
       const p   = e.from - 1;
       const q   = e.to - 1;
       const row = n + k;      // extra row/column for this source
@@ -86,6 +102,10 @@ class CircuitSolver {
         // Flip sign: positive = current flowing out of + terminal into circuit
         current = -x[n + vIdx];
         vIdx++;
+      }
+
+      if (!Number.isFinite(vDrop) || !Number.isFinite(current)) {
+        throw new Error('Circuit produced invalid numerical values — check connections and component values.');
       }
 
       return {

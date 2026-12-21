@@ -5,10 +5,11 @@ A browser-based circuit simulator built with plain HTML, CSS, and JavaScript.
 ## Features
 - Nodal analysis solver (KCL-based MNA engine)
 - Verified circuit presets:
-  - Series (`12 V + 2 × 1 kΩ` → `6 mA`)
+  - Series (`12 V + 2 × 1 kΩ` → `6 mA`; edit one to `2 kΩ` → `4 mA`)
   - Series-parallel (`12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ)` → `8 mA`, `4 mA`/branch, `4 V` across pair)
   - Two sources (`10 V – 1 kΩ – A – 1 kΩ – 15 V`, `1 kΩ` to GND → `A = 8.33 V`, `1.67 mA`, `6.67 mA`)
-- Multi-ground merging and clear errors for missing ground, unconnected terminals, and shorted voltage sources
+  - Wheatstone bridge (`12 V`, `1k/2k` & `2k/1k`, `1k` across → `6.86 V`, `5.14 V`, `1.71 mA` across, `8.57 mA` total)
+- Multi-ground merging and clear errors (no `NaN` or crash) for missing ground, unconnected terminals/wires, and shorted/conflicting voltage sources
 - Visual circuit editor: place, wire, **rotate**, **delete tool**, **undo/redo**, and **bright/dark screen**
 - Animated current flow (Phase 4)
 

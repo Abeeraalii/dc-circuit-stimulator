@@ -259,6 +259,40 @@ Updated `circuit.js`, `solver.js`, `index.html`, `app.js`, `PROMPTS.md`, and `RE
 
 ---
 
+### Prompt 9 — Checklist Part 1 (Items 3, 4 & 5): Wheatstone Bridge, Clear Error Handling & 4 mA Edit Check
+
+**Date:** 21 December 2026  
+**Prompt:**
+
+> Complete the remaining three items from Part 1 of the Solver Verification Checklist (due Tue 22 Dec) and update all repository files and GitHub Pages:
+>
+> 1. **Wheatstone Bridge (`12 V; 1 kΩ / 2 kΩ on one side, 2 kΩ / 1 kΩ on the other, 1 kΩ across`):** Add a one-click **Bridge (8.57 mA)** preset and verify node voltages **6.8571 V** (`6.86 V`) and **5.1429 V** (`5.14 V`), bridge current **1.7143 mA** (`1.71 mA`), and total current **8.5714 mA** (`8.57 mA`).
+> 2. **Clear Errors (no `NaN` or crash):** Verify clear error banners and clean canvas clearing for:
+>    - **No ground:** `"No ground symbol found. Add a GND to complete the circuit."`
+>    - **Unconnected resistor end / isolated wire:** `"Unconnected terminal ..."` / `"Unconnected wire ..."`
+>    - **Shorted source / parallel conflicting sources:** `"Short circuit: V1 (+) and (−) terminals are connected to the same node."`
+>    - **Numerical safety:** Guard all `R`, `V`, `I` inputs and matrix outputs with `Number.isFinite()`.
+> 3. **Edit & Delete (`6 mA → 4 mA`):** In the default 6 mA series circuit (`12 V + 1 kΩ + 1 kΩ`), edit one resistor to `2000 Ω` and verify `I = 4.0000 mA` (`✅ Edit Check PASSED`), and verify component deletion + undo work cleanly.
+
+**Result:** ✅ Worked  
+Updated `index.html`, `circuit.js`, `solver.js`, `app.js`, `PROMPTS.md`, and `README.md`.
+- Added **⚖️ Bridge (8.57 mA)** preset button and Wheatstone Bridge topology in `app.js` with `✅ Bridge PASSED` banner.
+- Hardened `circuit.js` and `solver.js` to catch isolated wires (`deg === 0`), dangling terminals (`deg < 2`), shorted or parallel conflicting voltage sources, and non-finite inputs/outputs; `_showError()` also clears stale canvas voltage bubbles.
+- Verified editing `R1` from `1000 Ω` to `2000 Ω` in the default series circuit yields `I = 4.0000 mA` (`✅ Edit Check PASSED`).
+
+**Manual Verification:**
+```
+3. Bridge: 12 V; 1k/2k left, 2k/1k right, 1k across
+   Solver output: V_left = 6.8571 V (6.86 V), V_right = 5.1429 V (5.14 V), I_bridge = 1.7143 mA (1.71 mA), I_total = 8.5714 mA (8.57 mA)  ✓
+4. Error Cases (no NaN, no crash):
+   - No GND → "No ground symbol found. Add a GND to complete the circuit."  ✓
+   - Unconnected resistor end → "Unconnected terminal near (...)"  ✓
+   - Shorted V1 → "Short circuit: V1 (+) and (−) terminals are connected to the same node."  ✓
+5. Edit & Delete: Change R1 from 1 kΩ to 2 kΩ in 6 mA circuit → I = 4.0000 mA  ✓
+```
+
+---
+
 ## Viva Preparation — Key Questions & Answers
 *(Must be able to explain the solver and editor in my own words)*
 

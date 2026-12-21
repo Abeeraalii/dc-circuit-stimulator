@@ -493,6 +493,28 @@ class App {
              Expect <strong>A = 8.33 V</strong>, <strong>1.67 mA</strong> &amp; <strong>6.67 mA</strong><br><br>
              Click <strong>▶ Run Analysis</strong> to solve!</p>
         </div>`;
+    } else if (name === 'bridge') {
+      // Wheatstone Bridge: 12 V; 1k/2k on left, 2k/1k on right, 1k across
+      this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 12);   // V1: 12 V
+      this.graph.addComponent('W', { col:1, row:1 }, { col:4, row:1 });
+      this.graph.addComponent('W', { col:4, row:1 }, { col:8, row:1 });
+      this.graph.addComponent('R', { col:4, row:1 }, { col:4, row:3 }, 1000); // R1: 1 kΩ (top-left)
+      this.graph.addComponent('R', { col:4, row:3 }, { col:4, row:5 }, 2000); // R2: 2 kΩ (bottom-left)
+      this.graph.addComponent('R', { col:8, row:1 }, { col:8, row:3 }, 2000); // R3: 2 kΩ (top-right)
+      this.graph.addComponent('R', { col:8, row:3 }, { col:8, row:5 }, 1000); // R4: 1 kΩ (bottom-right)
+      this.graph.addComponent('R', { col:4, row:3 }, { col:8, row:3 }, 1000); // R5: 1 kΩ (bridge across)
+      this.graph.addComponent('W', { col:1, row:5 }, { col:4, row:5 });
+      this.graph.addComponent('W', { col:4, row:5 }, { col:8, row:5 });
+      this.graph.addComponent('G', { col:1, row:5 });
+
+      emptyHtml = `
+        <div class="r-empty">
+          <div class="r-empty-icon">⚖️</div>
+          <p>Wheatstone Bridge loaded.<br>
+             <strong>12 V · 1k/2k · 2k/1k · 1k across</strong><br>
+             Expect <strong>6.86 V</strong>, <strong>5.14 V</strong>, <strong>1.71 mA</strong>, <strong>8.57 mA</strong><br><br>
+             Click <strong>▶ Run Analysis</strong> to solve!</p>
+        </div>`;
     } else {
       // Default series circuit: 12V + 2×1kΩ → 6mA
       this.graph.addComponent('V', { col:1, row:1 }, { col:1, row:5 }, 12);   // V1: +top −bottom
@@ -566,10 +588,14 @@ class App {
     let gateBanner = '';
     if (iMA !== null) {
       const isGateSeries = vElems.length === 1 && rElems.length === 2 && Math.abs(iMA - 6) < 0.01;
+      const isEdit4mA    = vElems.length === 1 && rElems.length === 2 && Math.abs(iMA - 4) < 0.01;
       const isSPPass     = vElems.length === 1 && rElems.length === 3 && Math.abs(iMA - 8) < 0.01 &&
                            Object.values(nodeVoltages).some(v => Math.abs(v - 4) < 0.01);
       const is2SrcPass   = vElems.length === 2 && rElems.length === 3 &&
                            Object.values(nodeVoltages).some(v => Math.abs(v - 25 / 3) < 0.02);
+      const isBridgePass = vElems.length === 1 && rElems.length === 5 && Math.abs(iMA - 60 / 7) < 0.02 &&
+                           Object.values(nodeVoltages).some(v => Math.abs(v - 48 / 7) < 0.02) &&
+                           Object.values(nodeVoltages).some(v => Math.abs(v - 36 / 7) < 0.02);
 
       let bannerClass = 'info';
       let bannerTitle = 'ℹ️ Solve complete';
@@ -578,6 +604,9 @@ class App {
       if (isGateSeries) {
         bannerClass = 'pass';
         bannerTitle = '✅ Gate Check PASSED';
+      } else if (isEdit4mA) {
+        bannerClass = 'pass';
+        bannerTitle = '✅ Edit Check PASSED';
       } else if (isSPPass) {
         bannerClass = 'pass';
         bannerTitle = '✅ Series-Parallel PASSED';
@@ -586,6 +615,10 @@ class App {
         bannerClass = 'pass';
         bannerTitle = '✅ Two Sources PASSED';
         bannerSub   = `V_A = 8.3333 V`;
+      } else if (isBridgePass) {
+        bannerClass = 'pass';
+        bannerTitle = '✅ Bridge PASSED';
+        bannerSub   = `I = ${iMA.toFixed(4)} mA · 6.86 V / 5.14 V`;
       }
 
       gateBanner = `
@@ -631,6 +664,8 @@ class App {
   }
 
   _showError(msg) {
+    this.renderer.results = null;
+    this.renderer.draw();
     this._setResultsHTML(`<div class="r-error">⚠️ ${msg}</div>`);
   }
 

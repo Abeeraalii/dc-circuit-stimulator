@@ -257,13 +257,20 @@ class CircuitGraph {
       return { error: 'No voltage source found. Add a V source to power the circuit.' };
 
     // Detect dangling / unconnected component terminals (non-ground nodes with degree < 2)
+    // and completely isolated wires (degree === 0)
     const nodeDegree = new Map();
     for (const el of elements) {
       nodeDegree.set(el.from, (nodeDegree.get(el.from) || 0) + 1);
       nodeDegree.set(el.to,   (nodeDegree.get(el.to)   || 0) + 1);
     }
-    for (const [ni, deg] of nodeDegree) {
-      if (ni !== 0 && deg < 2) {
+    for (let ni = 1; ni <= nodeCount; ni++) {
+      const deg = nodeDegree.get(ni) || 0;
+      if (deg === 0) {
+        const pos = nodeGridMap.get(ni);
+        const loc = pos ? ` near (${pos.col}, ${pos.row})` : '';
+        return { error: `Unconnected wire${loc}: connect it to a component or delete it.` };
+      }
+      if (deg < 2) {
         const pos = nodeGridMap.get(ni);
         const loc = pos ? ` near (${pos.col}, ${pos.row})` : '';
         return { error: `Unconnected terminal${loc}: connect both ends of every component to complete the circuit.` };
