@@ -293,8 +293,41 @@ Updated `index.html`, `circuit.js`, `solver.js`, `app.js`, `PROMPTS.md`, and `RE
 
 ---
 
+## Phase 4 — Editor Persistence, Switch & Current-Flow Animation
+**Dates:** 17 December – 28 December  
+**Milestones:** Checklist Part 2 (Items 1–3): Save/Load across reload, interactive Switch (`0 mA` open / `6 mA` closed, flips while running), moving current dots (direction & current-proportional speed), and live V/I labels on canvas.
+
+---
+
+### Prompt 10 — Checklist Part 2 (Items 1–3): Save/Load, Live Switch, Moving Current Dots & Live V/I Labels
+
+**Date:** 25 December 2026  
+**Prompt:**
+
+> Complete the first three items of Part 2 of the checklist (due Mon 28 Dec) in plain HTML, CSS, and JavaScript (no frameworks), and update all repository files and GitHub Pages:
+>
+> 1. **Rotate · Delete · Undo · Save, Reload, Load:** Keep Rotate, Delete, and Undo/Redo working, and add persistent **💾 Save** and **📂 Load** buttons using `localStorage` so saving a circuit, reloading the browser page, and clicking **Load** restores the exact same circuit (including component IDs, values, rotations, and switch states) and automatically solves to the exact same answer.
+> 2. **Switch (`open 0 mA, closed 6 mA, flips while running`):** Add a **Switch** component (`K` tool + **🔌 Switch (0 / 6 mA)** example preset). Model a closed switch as an ideal conductor (merged in Union-Find) and an open switch as a `1 GΩ` open branch so the solver stays non-singular with exact `0.0000 mA` output and no false unconnected-terminal error. Clicking a switch while running (or clicking the Toggle button in Properties) flips it live and immediately re-solves.
+> 3. **Moving Current Dots & Live V/I Labels:** Compute signed branch currents across all wires and closed switches using KCL spanning-tree traversal (`computeBranchCurrents`). Animate glowing current dots along conductive paths using `requestAnimationFrame`, where dot direction matches conventional current flow and speed scales with current magnitude (`|I|`). Add live `I` pills alongside node `V` bubbles on canvas, plus **Dots: ON/OFF** and **V/I Labels: ON/OFF** toggles.
+
+**Result:** ✅ Worked  
+Updated `circuit.js`, `solver.js`, `renderer.js`, `index.html`, `style.css`, `app.js`, `PROMPTS.md`, and `README.md`.
+- `CircuitGraph` adds `SW` switch state (`closed`), `toggleSwitch(id)`, Union-Find merging for closed switches, `1 GΩ` open-branch modeling for open switches, and `computeBranchCurrents()` tree-KCL flow calculation across wires and closed switches.
+- `CircuitSolver` stamps open switches cleanly and snaps tiny leakage currents (`< 5e-8 A`) to exact `0` so open switch circuits display `0.0000 mA` cleanly.
+- `CircuitRenderer` draws schematic switches (`ON`/`OFF` lever symbols), animated current dots with direction & magnitude-proportional speed, and live `I` pills next to `V` node bubbles in both dark and bright themes.
+- `App` implements `saveCircuit()` / `loadSavedCircuit()` with `localStorage`, live switch flipping during simulation, **Switch (0 / 6 mA)** preset, `requestAnimationFrame` animation loop, and **Dots** / **V/I Labels** toggles.
+
+**Manual Verification:**
+```
+1. Save → Reload page → Load: restores exact saved circuit & exact same solved answer  ✓
+2. Switch (0 / 6 mA): Closed → 6.0000 mA (dots moving); click SW1 while running → Open → 0.0000 mA (dots stopped); click again → Closed → 6.0000 mA  ✓
+3. Moving current dots & live V/I labels: Direction follows conventional loop, higher current moves faster (e.g., 8 mA > 4 mA), V bubbles + I pills visible in both Dark & Bright modes  ✓
+```
+
+---
+
 ## Viva Preparation — Key Questions & Answers
-*(Must be able to explain the solver and editor in my own words)*
+*(Must be able to explain the solver, editor, and animation in my own words)*
 
 **Q: What is nodal analysis?**  
 Apply KCL (Kirchhoff's Current Law) at every non-ground node. Express branch currents in terms of node voltages using Ohm's Law (I = V/R), then solve the resulting system of linear equations.
@@ -311,6 +344,12 @@ Voltage divider rule: V_mid = V_source × R2 / (R1 + R2) = 12 × 1000/2000 = 6 V
 **Q: How does Undo/Redo preserve component IDs and labels?**  
 `CircuitGraph.cloneState()` deep-copies the `components` array along with `_nextId` and `_labelCounters`. Before any edit, a snapshot is pushed to `undoStack`; undoing pushes the current snapshot to `redoStack` and restores the previous snapshot via `restoreState()`.
 
+**Q: How does an open switch give 0 mA without crashing the solver?**  
+A closed switch merges its two endpoints in Union-Find like a wire (0 Ω). An open switch is stamped as a `1 GΩ` resistor (`g = 1e-9 S`), keeping the MNA matrix non-singular while making the current `~10⁻⁸ A` — clamped cleanly to `0.0000 mA`.
+
+**Q: How do you know the current and direction inside every wire for the moving dots?**  
+`computeBranchCurrents()` starts from the known MNA currents of resistors and sources, builds a spanning tree over wires and closed switches inside each supernode, and sums subtree current injections bottom-up (KCL).
+
 ---
 
-*Phase 1–3 features complete — solver, visual editor (rotate, delete, undo/redo), and bright/dark screen verified.*
+*Phase 1–4 features complete — solver, visual editor (rotate, delete, undo/redo, save/load), interactive switch, bright/dark screen, moving current dots, and live V/I labels verified.*

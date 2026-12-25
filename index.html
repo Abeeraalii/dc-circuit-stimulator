@@ -41,6 +41,13 @@
     <button class="hdr-btn danger" id="btn-delete" onclick="app.deleteSelected()" disabled title="Delete selected (Del)">
       <span class="hdr-ico">🗑</span><span class="hdr-lbl">Delete</span>
     </button>
+    <span class="hdr-sep" aria-hidden="true"></span>
+    <button class="hdr-btn" id="btn-save" onclick="app.saveCircuit()" title="Save circuit to browser storage">
+      <span class="hdr-ico">💾</span><span class="hdr-lbl">Save</span>
+    </button>
+    <button class="hdr-btn" id="btn-load-saved" onclick="app.loadSavedCircuit()" disabled title="Load saved circuit">
+      <span class="hdr-ico">📂</span><span class="hdr-lbl">Load</span>
+    </button>
   </div>
 
   <button class="btn-solve" id="btn-solve" onclick="app.solve()">▶ Run Analysis</button>
@@ -50,7 +57,7 @@
       <span id="theme-icon">☀️</span>
       <span id="theme-label">Bright</span>
     </button>
-    <span class="phase-tag">Phase 3 · Visual Editor</span>
+    <span class="phase-tag">Phase 4 · Animation</span>
   </div>
 </header>
 
@@ -102,7 +109,7 @@
         </svg>
         <span>V Source</span>
       </button>
-      <button class="tool-btn ground-tool" data-tool="ground" title="Ground (G)" style="grid-column:1/-1">
+      <button class="tool-btn ground-tool" data-tool="ground" title="Ground (G)">
         <svg width="20" height="20" viewBox="0 0 20 20">
           <line x1="10" y1="3"  x2="10" y2="9"  stroke="currentColor" stroke-width="2"/>
           <line x1="3"  y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -111,11 +118,22 @@
         </svg>
         <span>Ground</span>
       </button>
+      <button class="tool-btn switch-tool" data-tool="switch" title="Switch (K)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <line x1="1" y1="12" x2="5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="15" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="6.5" y1="11.5" x2="14" y2="6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="5.5" cy="12" r="1.8" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="14.5" cy="12" r="1.8" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+        <span>Switch</span>
+      </button>
     </div>
 
     <div class="tool-group-label">Examples</div>
     <div class="action-list">
       <button class="action-btn" onclick="app.loadPreset('series')" id="btn-preset-series" title="12 V + 2 × 1 kΩ series (6 mA)">⚡ Series (6 mA)</button>
+      <button class="action-btn" onclick="app.loadPreset('switch')" id="btn-preset-switch" title="Switch circuit: open 0 mA, closed 6 mA">🔌 Switch (0 / 6 mA)</button>
       <button class="action-btn" onclick="app.loadPreset('series-parallel')" id="btn-preset-sp" title="12 V → 1 kΩ → (1 kΩ ∥ 1 kΩ) (8 mA, 4 V)">🔀 Series-Parallel (8 mA)</button>
       <button class="action-btn" onclick="app.loadPreset('two-sources')" id="btn-preset-2src" title="10 V – 1 kΩ – A – 1 kΩ – 15 V, 1 kΩ to GND (A = 8.33 V)">🔋 Two Sources (8.33 V)</button>
       <button class="action-btn" onclick="app.loadPreset('bridge')" id="btn-preset-bridge" title="Wheatstone Bridge: 12 V; 1k/2k, 2k/1k, 1k across (8.57 mA)">⚖️ Bridge (8.57 mA)</button>
@@ -127,11 +145,12 @@
       <div class="tool-group-label">Properties</div>
       <div class="prop-row">
         <label id="prop-label" for="prop-value">Value</label>
-        <div class="prop-input-wrap">
+        <div class="prop-input-wrap" id="prop-input-wrap">
           <input type="number" id="prop-value" class="prop-input" step="any" min="0.001"
                  oninput="app.updateSelectedValue(this.value)" aria-label="Component value"/>
           <span id="prop-unit" class="prop-unit">Ω</span>
         </div>
+        <button id="btn-toggle-switch" class="prop-switch-btn" style="display:none" onclick="app.toggleSelectedSwitch()">🔌 Toggle Switch</button>
         <div class="prop-name-row">
           <span class="prop-label-sm">Label:</span>
           <span id="prop-name" class="prop-name">R1</span>
@@ -152,7 +171,14 @@
 
   <!-- ── CENTER: Canvas ─────────────────────────────────────── -->
   <section class="canvas-wrap">
-    <canvas id="circuit-canvas" aria-label="Circuit design canvas"></canvas>
+    <div class="canvas-stage">
+      <div class="canvas-bar" role="toolbar" aria-label="Animation and label controls">
+        <button class="cbar-btn active" id="btn-anim" onclick="app.toggleAnimation()" title="Pause / Resume moving current dots">⏸ Dots: ON</button>
+        <button class="cbar-btn active" id="btn-labels" onclick="app.toggleLabels()" title="Show / Hide live V and I labels on canvas">🏷 V/I Labels: ON</button>
+        <span class="cbar-status" id="live-status">Click ▶ Run Analysis to start live simulation</span>
+      </div>
+      <canvas id="circuit-canvas" aria-label="Circuit design canvas"></canvas>
+    </div>
   </section>
 
   <!-- ── RIGHT: Results ─────────────────────────────────────── -->

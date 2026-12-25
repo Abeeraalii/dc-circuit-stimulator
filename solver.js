@@ -32,10 +32,10 @@ class CircuitSolver {
     const A = Array.from({ length: size }, () => new Array(size).fill(0));
     const b = new Array(size).fill(0);
 
-    // Stamp resistors into the G sub-matrix
-    elements.filter(e => e.type === 'R').forEach(e => {
+    // Stamp resistors and open switches into the G sub-matrix
+    elements.filter(e => e.type === 'R' || e.type === 'SW').forEach(e => {
       if (!Number.isFinite(e.value) || e.value <= 0) {
-        throw new Error(`${e.label || 'Resistor'}: resistance must be > 0 Ω.`);
+        throw new Error(`${e.label || 'Component'}: resistance must be > 0 Ω.`);
       }
       const g = 1 / e.value;
       const p = e.from - 1;   // 0-indexed non-ground index (-1 = ground, skip)
@@ -96,6 +96,7 @@ class CircuitSolver {
 
       let current = 0;
       if      (e.type === 'R') { current = vDrop / e.value; }
+      else if (e.type === 'SW') { current = 0; }
       else if (e.type === 'I') { current = e.value; }
       else if (e.type === 'V') {
         // MNA x[n+k] = branch current (into + terminal of source, conventional sign)
@@ -108,12 +109,17 @@ class CircuitSolver {
         throw new Error('Circuit produced invalid numerical values — check connections and component values.');
       }
 
+      // Snap tiny open-switch leakage (< 5e-8 A) to exact 0 so display is crisp "0.0000 mA"
+      if (Math.abs(current) < 5e-8) current = 0;
+
+      const power = e.type === 'SW' ? 0 : Math.abs(vDrop * current);
+
       return {
         ...e,
         voltageDrop: vDrop,
         current,
         currentMA:   current * 1000,
-        power:       Math.abs(vDrop * current)   // |P| consumed/supplied
+        power:       power < 1e-9 ? 0 : power
       };
     });
 
